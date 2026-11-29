@@ -1,10 +1,24 @@
 // Deliberately direct specification for differential testing on bounded graphs.
 #pragma once
-#define LA_OBSERVE_WAVES
-#include "bucket61.hpp"
+#include "workload.hpp"
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <stdexcept>
+#include <type_traits>
+#include <vector>
 
 namespace unified {
-template<class Workload,class Observe=la61::NoWaveObserver>
+struct NoObserver {};
+inline bool precedes(la::Cost a, la::Cost b) {
+    return a.delay == b.delay ? a.congestion < b.congestion : a.delay < b.delay;
+}
+inline unsigned bucket(float delay) {
+    uint32_t word;
+    std::memcpy(&word, &delay, sizeof(word));
+    return word >> 20;
+}
+template<class Workload,class Observe=NoObserver>
 std::vector<la::Cost> reference(const Workload& w, size_t sample,Observe observe={}) {
     const auto n = w.h.nodes;
     constexpr unsigned absent = UINT32_MAX;
@@ -34,7 +48,7 @@ std::vector<la::Cost> reference(const Workload& w, size_t sample,Observe observe
             expanded[u] = true;
             active.push_back(u);
         }
-        if constexpr (!std::is_same_v<Observe,la61::NoWaveObserver>)
+        if constexpr (!std::is_same_v<Observe,NoObserver>)
             observe(key,labels,pending,expanded,output);
         for (auto u : active) {
             for (auto i = w.row[u]; i < w.row[u+1]; ++i) {
@@ -46,11 +60,11 @@ std::vector<la::Cost> reference(const Workload& w, size_t sample,Observe observe
                 la::Cost pair{labels[u].delay + cost.delay, labels[u].congestion + cost.congestion};
                 if (!la::numeric(pair.delay) || !la::numeric(pair.congestion))
                     throw std::domain_error("candidate outside FP32 domain");
-                if (la61::less(pair, proposal[v])) proposal[v] = pair;
+                if (precedes(pair, proposal[v])) proposal[v] = pair;
             }
         }
         for (size_t v = 0; v < n; ++v)
-            if (la61::less(proposal[v], labels[v])) pending[v] = la61::bits(proposal[v].delay) >> 20;
+            if (precedes(proposal[v], labels[v])) pending[v] = bucket(proposal[v].delay);
         labels.swap(proposal);
         if (std::find(pending.begin(), pending.end(), key) != pending.end()) continue;
         for (size_t u = 0; u < n; ++u) {
@@ -59,7 +73,7 @@ std::vector<la::Cost> reference(const Workload& w, size_t sample,Observe observe
             int cell = w.cell[sample*n + u];
             if (w.node[u].type != 1 || cell < 0) continue;
             bool first = std::isnan(output[cell].delay);
-            if (first || la61::less(labels[u], output[cell])) output[cell] = labels[u];
+            if (first || precedes(labels[u], output[cell])) output[cell] = labels[u];
             recorded += first;
         }
     }

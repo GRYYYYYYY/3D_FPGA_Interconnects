@@ -7,3 +7,5 @@ On the BNN H100 qualification launch the dense-mapping frontier allocated 7,150,
 baseline_phases.json preserves all nine old same-invocation GPU phase breakdowns. Service encloses prepare, resident, output readback and release. LA_LIVE total also encloses conversion and merge. Native construction encloses LA_LIVE and native finalization. Use exclusive differences only within a row.
 
 The replay also counts effective prefix length per active vertex, weighted by actual expansions. On BNN 43.6% of rows scan at most four entries, 94.1% scan at most 32, and all but less than 0.05% scan at most 64. Short and irregular rows motivate one ordered row per thread in this version. We did not search warp/CTA mappings on the holdouts.
+
+In the normalized BNN trace the unique pending lists contain 158,750,625 entries over all expansions. This includes survivors that the pending-list kernel carries to the next round. The committed improvements number 104,210,988. These are counts obtained by replay of the same state, distinct from instruction counts or DRAM transactions.

@@ -1,3 +1,4 @@
+#define LA_OBSERVE_WAVES
 #include "reference.hpp"
 #include "prepare_v2.hpp"
 #include <random>

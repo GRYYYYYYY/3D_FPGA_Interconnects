@@ -12,6 +12,16 @@ def execute():
     with (directory/'compile.log').open('w') as f:
         status=subprocess.run(cmd,stdout=f,stderr=subprocess.STDOUT)
     (directory/'receipt.json').write_text(json.dumps(dict(command=cmd,exit=status.returncode)))
+    testcmd=cmd.copy()
+    testcmd[testcmd.index(str(src/'round6_1/dense_mapped.cu'))]=str(src/'round6_1/frontier_gpu.cu')
+    testcmd[-1]=str(here/'build/gpu_trace.so')
+    testcmd[1:1]=['-DLA_CHECK_DEVICE_WAVES','-I'+str(here)]
+    with (directory/'trace_compile.log').open('w') as log:
+        subprocess.run(testcmd,stdout=log,stderr=subprocess.STDOUT,check=True)
+    with (directory/'device_tests.txt').open('w') as log:
+        subprocess.run([here/'build/backend_test',here/'build/gpu_trace.so'],stdout=log,stderr=subprocess.STDOUT,check=True)
+        for library in (['gpu.so','dense_mapped.so'] if status.returncode==0 else ['gpu.so']):
+            subprocess.run([here/'build/backend_test',here/'build'/library],stdout=log,stderr=subprocess.STDOUT,check=True)
     if not status.returncode:
         for arm in ('DENSE_M1','DENSE_M2'):
             once('bnn',arm,0,'qual')

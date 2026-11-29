@@ -3,6 +3,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <string>
+#ifdef LA_CHECK_DEVICE_WAVES
+#include "reference.hpp"
+#endif
 
 namespace {
 using Pair=unsigned long long;
@@ -134,6 +137,9 @@ __global__ void advance(Wave* waves,unsigned j,unsigned* done) {
     if(w.done)atomicAdd(done,1u);
 }
 
+#ifdef LA_CHECK_DEVICE_WAVES
+#include "check_device_waves.hpp"
+#endif
 int solve(const la::BackendInput& a,const la::InputV2* in,la::Cost* output,
           la::Stats* stats,la::BackendMetrics* metrics,char* error,uint32_t cap){
     try {
@@ -146,6 +152,10 @@ int solve(const la::BackendInput& a,const la::InputV2* in,la::Cost* output,
             if(a.version!=1||!a.cells)throw std::invalid_argument("dense ABI required");
             targets=la61::Prepared(la61::view(a)).targets;
         }
+#ifdef LA_CHECK_DEVICE_WAVES
+        DeviceWaveCheck trace;
+        if(in)trace.prepare(unified::MappedView(*in));else trace.prepare(la61::view(a));
+#endif
         DeviceMemory mem;
         Graph g{};
         g.n=a.n;g.nc=a.nc;
@@ -180,6 +190,9 @@ int solve(const la::BackendInput& a,const la::InputV2* in,la::Cost* output,
         while(completed<a.nj){
             if(++iterations>100000||seconds(t)>180)throw std::runtime_error("wave budget exhausted");
             expand<<<grid,128>>>(g,s,waves,queue,next,err);
+#ifdef LA_CHECK_DEVICE_WAVES
+            trace.verify(iterations-1,s,waves,a.n,a.nc);
+#endif
             commit<<<grid,128>>>(s,waves,next,a.n);
             confirm<<<grid,128>>>(g,s,waves);
             check(cudaMemset(done,0,4));

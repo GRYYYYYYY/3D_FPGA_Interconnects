@@ -11,7 +11,7 @@ int main(int argc,char** argv) {
     la::Workload w(argv[1]);
     la61::Prepared prep(w);
     std::vector<std::vector<Round>> waves(w.h.jobs);
-    size_t repeats=0,logical=0,unique=0,nonempty=0;
+    size_t repeats=0,logical=0,unique=0,nonempty=0,pending_slots=0,commits=0;
     la61::ScratchT<std::map<uint32_t,std::vector<uint32_t>>> scratch(w.h.nodes);
     std::vector<la::Cost> output(w.h.cells);
     std::vector<unsigned> prefix(w.h.nodes);
@@ -25,6 +25,8 @@ int main(int argc,char** argv) {
         std::vector<bool> ever(w.h.nodes);
         auto observe=[&](uint32_t,const auto& s) {
             auto& wave=waves[q].emplace_back();wave.reserve(s.active.size());
+            pending_slots+=s.active.size()+std::count_if(s.pending.begin(),s.pending.end(),
+                                                         [](unsigned k){return k!=UINT32_MAX;});
             for(auto u:s.active) {
                 repeats+=ever[u];ever[u]=true;
                 wave.push_back({u,prefix[u]});
@@ -32,6 +34,7 @@ int main(int argc,char** argv) {
             }
         };
         auto p=la61::search<false>(w,q,prep.targets[q],20,scratch,output.data(),false,500000000,0,observe);
+        commits+=p.updates;
         if(p.status || std::memcmp(w.golden.data()+q*w.h.cells,output.data(),8*w.h.cells))
             throw std::runtime_error("replay differs from qualified output");
     }
@@ -51,6 +54,7 @@ int main(int argc,char** argv) {
         for(auto u:touched){unique+=8*prefix[u];++hist[multiplicity[u]];multiplicity[u]=0;}
     }
     std::cout<<"{\n\"global_rounds\":"<<rounds<<",\"nonempty_source_rounds\":"<<nonempty
+             <<",\"pending_list_inspections\":"<<pending_slots<<",\"touched_commits\":"<<commits
              <<",\"active_nodes\":"<<active<<",\"live_dense_scan_slots\":"<<scan
              <<",\"same_source_reexpansions\":"<<repeats<<",\"prefix_edge_bytes\":"<<logical
              <<",\"union_prefix_edge_bytes\":"<<unique<<",\"rows_by_source_count\":[";
