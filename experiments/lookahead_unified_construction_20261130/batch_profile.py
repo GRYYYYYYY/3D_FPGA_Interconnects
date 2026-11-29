@@ -32,3 +32,19 @@ def execute():
                      metrics=[s for s in lines if s.startswith(('LA_FRONTIER','V3_COMPUTE_NS','LA_LIVE'))])
             (out/'receipt.json').write_text(json.dumps(rec,indent=2)+'\n')
             assert rec['exit']==0 and rec['map_equal'] and rec['samples_equal']
+    # Separate hardware-counter replay; lack of profiler permission is retained.
+    import shutil
+    profile=here/'runs/hardware_counters'
+    profile.mkdir(exist_ok=False)
+    ncu=shutil.which('ncu')
+    if ncu:
+        capture=b/'qualification/bnn/0/alt_cpu/capture.bin'
+        cmd=[ncu,'--csv','--page','raw','--metrics','dram__bytes_read.sum,dram__bytes_write.sum',
+             '--kernel-name','regex:.*expand.*','--launch-skip','20','--launch-count','1',
+             str(here/'build/device_profile'),str(capture),str(here/'build/gpu.so')]
+        with (profile/'process.log').open('w') as log:
+            res=subprocess.run(cmd,stdout=log,stderr=subprocess.STDOUT)
+        result=dict(command=cmd,exit=res.returncode,scope='21st BNN expand launch only')
+    else:
+        result=dict(reason='Nsight Compute executable unavailable in matched image')
+    (profile/'receipt.json').write_text(json.dumps(result,indent=2))

@@ -1,5 +1,6 @@
 // Replay qualified BNN work. Align one nonempty frontier per live source per
 // global expand launch, as in the dense backend. No synchronization of keys.
+#define LA_OBSERVE_WAVES
 #include "bucket61.hpp"
 #include <iostream>
 #include <unordered_map>
@@ -19,6 +20,7 @@ int main(int argc,char** argv) {
             ++prefix[u];
             if(la::eligible(w.node[u],w.node[w.edge[i].dst])<0) break;
         }
+    std::map<unsigned,uint64_t> degree_active;
     for(size_t q=0;q<w.h.jobs;++q) {
         std::vector<bool> ever(w.h.nodes);
         auto observe=[&](uint32_t,const auto& s) {
@@ -26,6 +28,7 @@ int main(int argc,char** argv) {
             for(auto u:s.active) {
                 repeats+=ever[u];ever[u]=true;
                 wave.push_back({u,prefix[u]});
+                ++degree_active[prefix[u]];
             }
         };
         auto p=la61::search<false>(w,q,prep.targets[q],20,scratch,output.data(),false,500000000,0,observe);
@@ -52,5 +55,9 @@ int main(int argc,char** argv) {
              <<",\"same_source_reexpansions\":"<<repeats<<",\"prefix_edge_bytes\":"<<logical
              <<",\"union_prefix_edge_bytes\":"<<unique<<",\"rows_by_source_count\":[";
     for(unsigned q=0;q<hist.size();++q)std::cout<<(q?",":"")<<hist[q];
-    std::cout<<"]}\n";
+    std::cout<<"],\"active_prefix_length_histogram\":{";
+    bool first=true; for (auto [degree,count]:degree_active) {
+        std::cout<<(first?"":",")<<'\"'<<degree<<"\":"<<count;first=false;
+    }
+    std::cout<<"}}\n";
 }

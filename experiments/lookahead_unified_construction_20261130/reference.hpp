@@ -1,5 +1,6 @@
 // Deliberately direct specification for differential testing on bounded graphs.
 #pragma once
+#define LA_OBSERVE_WAVES
 #include "bucket61.hpp"
 
 namespace unified {

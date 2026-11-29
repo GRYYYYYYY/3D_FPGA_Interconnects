@@ -50,12 +50,26 @@ def run(case,arm,rep,phase):
         for f in [Path(cmd[1]),Path(cmd[2]),out/'packed.net',out/'fixed.place',out/'rr_graph.xml']:
             with f.open('rb') as stream:
                 while stream.read(8<<20): pass
+    loaded=set()
     start=time.monotonic_ns()
     with (out/'process.log').open('w') as log:
-        result=subprocess.run(cmd,env=env,cwd=out,stdout=log,stderr=subprocess.STDOUT)
+        result=subprocess.Popen(cmd,env=env,cwd=out,stdout=log,stderr=subprocess.STDOUT)
+        if phase=='qual' and 'VPR_LA_BACKEND' in env:
+            maps=Path(f'/proc/{result.pid}/maps')
+            while result.poll() is None:
+                try:
+                    for line in maps.read_text().splitlines():
+                        path=line.split()[-1]
+                        if path.startswith('/') and ('.so' in path or path==cmd[0]):loaded.add(path)
+                except FileNotFoundError:break
+                time.sleep(0.1)
+        result.wait()
     duration=time.monotonic_ns()-start
     record=dict(exit=result.returncode,process_ns=duration,maxrss_kib=resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss,
                 binary=sha(Path(cmd[0])),backend=sha(Path(env['VPR_LA_BACKEND'])) if 'VPR_LA_BACKEND' in env else None)
+    if loaded:
+        record['loaded_backend_observed']=env['VPR_LA_BACKEND'] in loaded
+        (out/'loader.json').write_text(json.dumps(sorted(loaded),indent=2))
     if (out/'wire_map.bin').exists(): record['map']=sha(out/'wire_map.bin')
     if (out/'samples.bin').exists(): record['samples']=sha(out/'samples.bin')
     lines=(out/'process.log').read_text(errors='replace').splitlines()
