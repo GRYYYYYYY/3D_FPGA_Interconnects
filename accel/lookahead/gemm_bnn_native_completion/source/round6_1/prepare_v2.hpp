@@ -42,6 +42,9 @@ inline std::vector<unsigned> prepare(const la::InputV2& input) {
     if (ipin != m.count) throw std::invalid_argument("IPIN count mismatch");
     for (size_t e=0; e<a.ne; ++e)
         if (a.edges[e].dst>=a.n) throw std::invalid_argument("invalid edge");
+#ifdef LA_PROFILE_PREPARATION
+    auto count_start=std::chrono::steady_clock::now();
+#endif
     std::vector<bool> seen(a.nc);
     std::vector<unsigned> targets(a.nj);
     for (unsigned q=0; q<a.nj; ++q) {
@@ -53,6 +56,10 @@ inline std::vector<unsigned> prepare(const la::InputV2& input) {
             if (c >= 0 && !seen[c]) { seen[c]=true; ++targets[q]; }
         }
     }
+#ifdef LA_PROFILE_PREPARATION
+    std::fprintf(stdout,"LA_TARGETS ipins=%u samples=%u count_s=%.9f\n",m.count,a.nj,
+                 std::chrono::duration<double>(std::chrono::steady_clock::now()-count_start).count());
+#endif
     return targets;
 }
 }

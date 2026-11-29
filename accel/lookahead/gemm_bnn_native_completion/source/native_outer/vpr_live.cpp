@@ -24,6 +24,9 @@ static bool la_live(const Jobs& jobs,const std::vector<WireSampleGroup>& groups,
  if(nodes.size()>UINT32_MAX || edges.size()>=UINT32_MAX || jobs.size()>UINT32_MAX || nc>UINT32_MAX)
   throw std::runtime_error("backend shape exceeds ABI");
  std::vector<la::Job> desc;std::vector<uint32_t> ord(groups.size(),0);std::vector<int32_t> mapping;
+#ifdef LA_PROFILE_PREPARATION
+ auto mapping_start=Clock::now();
+#endif
  const char* format=std::getenv("VPR_LA_MAPPING");
  bool compact=format && std::string(format)=="M1", geometry=format && std::string(format)=="M2";
  if(format && !compact && !geometry) throw std::runtime_error("unknown mapping ABI");
@@ -73,6 +76,10 @@ static bool la_live(const Jobs& jobs,const std::vector<WireSampleGroup>& groups,
    if(candidate!=native_cell(n)) throw std::runtime_error("geometry differs from native cell");
   }
  }
+#ifdef LA_PROFILE_PREPARATION
+ VTR_LOG("LA_PREPARATION csr_s=%.9f mapping_s=%.9f samples=%zu nodes=%zu\n",
+    std::chrono::duration<double>(mapping_start-begin).count(),seconds(mapping_start),jobs.size(),nodes.size());
+#endif
  std::vector<la::Cost> out(jobs.size()*nc);std::vector<la::Stats> stats(jobs.size());
  unsigned contexts=std::min<size_t>(8,jobs.size());
  if(const char* value=std::getenv("VPR_LA_CONTEXTS"))contexts=std::stoul(value);

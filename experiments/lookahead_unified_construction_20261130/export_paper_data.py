@@ -11,7 +11,7 @@ def export():
         with (here/name).open() as f,(dest/'data'/name).open('w') as out:
             rows=csv.DictReader(f)
             fields=[k for k in rows.fieldnames if k!='host' and not k.endswith('_sha256')]
-            writer=csv.DictWriter(out,fieldnames=fields,extrasaction='ignore');writer.writeheader()
+            writer=csv.DictWriter(out,fieldnames=fields,extrasaction='ignore',lineterminator='\n');writer.writeheader()
             writer.writerows(rows)
     subprocess.run(['python3','construction_figures.py'],cwd=dest,check=True)
     subprocess.run(['python3','publish_results.py'],cwd=dest,check=True)

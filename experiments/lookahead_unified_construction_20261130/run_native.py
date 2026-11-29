@@ -43,6 +43,9 @@ def run(case,arm,rep,phase):
         if phase=='qual':
             env['LA_SAMPLE_OUTPUT']=str(out/'samples.bin')
             if arm!='generic': env['LA_CHECK_MAPPING']='1'
+    if phase=='profile':
+        cmd[0]=str(here/'build/profile/vpr')
+        if arm in ('M1','M2'):env['VPR_LA_BACKEND']=str(here/'build/cpu_profile.so')
     if arm=='alt_cuda' and hold and phase=='qual':
         env['R61_CAPTURE']=str(out/'capture')
         env['R61_VERIFY_CPU']='1'
@@ -76,7 +79,7 @@ def run(case,arm,rep,phase):
     if (out/'wire_map.bin').exists(): record['map']=sha(out/'wire_map.bin')
     if (out/'samples.bin').exists(): record['samples']=sha(out/'samples.bin')
     lines=(out/'process.log').read_text(errors='replace').splitlines()
-    record['metrics']=[line for line in lines if any(x in line for x in ('LA_LIVE','LA_MAPPING','V3_COMPUTE_NS','LA_FRONTIER','Final critical path','Total wirelength','Successfully routed','Completed routing consistency','overused RR nodes'))][-18:]
+    record['metrics']=[line for line in lines if any(x in line for x in ('LA_LIVE','LA_MAPPING','LA_PREPARATION','LA_TARGETS','LA_DEVICE_PREP','V3_COMPUTE_NS','LA_FRONTIER','Final critical path','Total wirelength','Successfully routed','Completed routing consistency','overused RR nodes'))][-18:]
     if arm=='alt_cuda' and phase=='qual' and (out/'capture.bin').exists():
         record['samples']=sample_tail(out/'capture.bin')
     if phase=='qual' and (arm in backend or (arm=='alt_cuda' and hold)):

@@ -15,8 +15,16 @@ struct Prepared {
  std::vector<uint32_t> targets;
  template<class W> explicit Prepared(const W& w):targets(w.h.jobs){
   for(auto n:w.node)if(n.inter&&n.type!=2){auto c=w.cost[n.cost];if(!la::numeric(c.delay)||!la::numeric(c.congestion))throw std::runtime_error("UNSUPPORTED_NUMERIC admission");}
+#ifdef LA_PROFILE_PREPARATION
+  auto begin=std::chrono::steady_clock::now();
+#endif
   std::vector<bool> seen(w.h.cells);
   for(size_t q=0;q<w.h.jobs;++q){std::fill(seen.begin(),seen.end(),false);for(size_t u=0;u<w.h.nodes;++u){int c=w.cell[q*w.h.nodes+u];if(w.node[u].type==1&&c>=0&&!seen[c]){seen[c]=true;++targets[q];}}}
+#ifdef LA_PROFILE_PREPARATION
+  std::fprintf(stdout,"LA_TARGETS dense_nodes=%llu samples=%llu count_s=%.9f\n",
+      (unsigned long long)w.h.nodes,(unsigned long long)w.h.jobs,
+      std::chrono::duration<double>(std::chrono::steady_clock::now()-begin).count());
+#endif
  }
 };
 struct Wave {uint64_t bucket,width,raw,edges,distinct_dst,max_dst,bank_max;};

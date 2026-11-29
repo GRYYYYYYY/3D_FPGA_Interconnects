@@ -12,19 +12,25 @@ def execute():
     with (directory/'compile.log').open('w') as f:
         status=subprocess.run(cmd,stdout=f,stderr=subprocess.STDOUT)
     (directory/'receipt.json').write_text(json.dumps(dict(command=cmd,exit=status.returncode)))
+    status.check_returncode()
     testcmd=cmd.copy()
     testcmd[testcmd.index(str(src/'round6_1/dense_mapped.cu'))]=str(src/'round6_1/frontier_gpu.cu')
     testcmd[-1]=str(here/'build/gpu_trace.so')
     testcmd[1:1]=['-DLA_CHECK_DEVICE_WAVES','-I'+str(here)]
     with (directory/'trace_compile.log').open('w') as log:
         subprocess.run(testcmd,stdout=log,stderr=subprocess.STDOUT,check=True)
+    profilecmd=testcmd.copy();profilecmd[1]='-DLA_PROFILE_PREPARATION'
+    profilecmd[-1]=str(here/'build/gpu_profile.so')
+    build_record=dict(command=cmd,exit=status.returncode,trace_command=testcmd,profile_command=profilecmd)
+    (directory/'receipt.json').write_text(json.dumps(build_record,indent=2))
+    with (directory/'profile_compile.log').open('w') as log:
+        subprocess.run(profilecmd,stdout=log,stderr=subprocess.STDOUT,check=True)
     with (directory/'device_tests.txt').open('w') as log:
         subprocess.run([here/'build/backend_test',here/'build/gpu_trace.so'],stdout=log,stderr=subprocess.STDOUT,check=True)
-        for library in (['gpu.so','dense_mapped.so'] if status.returncode==0 else ['gpu.so']):
+        for library in ('gpu.so','dense_mapped.so'):
             subprocess.run([here/'build/backend_test',here/'build'/library],stdout=log,stderr=subprocess.STDOUT,check=True)
-    if not status.returncode:
-        for arm in ('DENSE_M1','DENSE_M2'):
-            once('bnn',arm,0,'qual')
+    for arm in ('DENSE_M1','DENSE_M2'):
+        once('bnn',arm,0,'qual')
     # B=40 references below use the same dispatcher as the smaller batches.
     baseline_dir=here/'runs/batches/legacy_dense'
     baseline_dir.mkdir(parents=True,exist_ok=False)
@@ -45,12 +51,13 @@ def execute():
             frozen=json.loads((reference/'invocation.json').read_text())
             out=here/'runs/batches'/str(size)/arm;out.mkdir(parents=True,exist_ok=False)
             cmd=[s.replace(str(reference),str(out)) for s in frozen['command']]
+            cmd[0]=str(here/'build/profile/vpr')
             for name in ('rr_graph.xml','fixed.place','packed.net'):
                 (out/name).symlink_to((reference/name).resolve(strict=True))
             env=frozen['environment'].copy()
             env.pop('LA_CHECK_MAPPING',None)
             env.update(LA_SAMPLE_OUTPUT=str(out/'samples.bin'),LA_BATCH_SIZE=str(size),
-                       LA_FRONTIER_LIBRARY=str(here/'build/gpu.so'),VPR_LA_BACKEND=str(here/'build/batch.so'))
+                       LA_FRONTIER_LIBRARY=str(here/'build/gpu_profile.so'),VPR_LA_BACKEND=str(here/'build/batch.so'))
             (out/'invocation.json').write_text(json.dumps(dict(command=cmd,environment=env),indent=2))
             env=dict(os.environ,**env)
             with (out/'process.log').open('w') as log,(out/'memory.csv').open('w') as mem:
@@ -66,7 +73,7 @@ def execute():
             rec=dict(exit=res.returncode,process_ns=elapsed,sampling_period_ms=100,baseline_mib=measured[0],
                      max_used_mib=max(measured),map_equal=sha(out/'wire_map.bin')==sha(ref/'wire_map.bin'),
                      samples_equal=sha(out/'samples.bin')==sample_tail(ref/'capture.bin'),
-                     metrics=[s for s in lines if s.startswith(('LA_FRONTIER','V3_COMPUTE_NS','LA_LIVE'))])
+                     metrics=[s for s in lines if s.startswith(('LA_FRONTIER','V3_COMPUTE_NS','LA_LIVE','LA_PREPARATION','LA_TARGETS','LA_DEVICE_PREP'))])
             (out/'receipt.json').write_text(json.dumps(rec,indent=2)+'\n')
             assert rec['exit']==0 and rec['map_equal'] and rec['samples_equal']
     # Separate hardware-counter replay; lack of profiler permission is retained.

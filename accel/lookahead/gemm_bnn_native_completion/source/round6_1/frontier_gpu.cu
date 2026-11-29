@@ -34,13 +34,26 @@ void check(cudaError_t e) {
 struct DeviceMemory {
     std::vector<void*> buffers;
     uint64_t bytes=0,h2d=0;
+#ifdef LA_PROFILE_PREPARATION
+    double allocate_s=0,transfer_s=0;
+#endif
     ~DeviceMemory(){release();}
     void release(){for(auto p:buffers) cudaFree(p); buffers.clear();}
     template<class T> T* allocate(size_t n,const T* data=nullptr) {
         if(!n) return nullptr;
+#ifdef LA_PROFILE_PREPARATION
+        auto begin=Clock::now();
+#endif
         T* p; check(cudaMalloc(&p,n*sizeof(T)));
+#ifdef LA_PROFILE_PREPARATION
+        allocate_s+=std::chrono::duration<double>(Clock::now()-begin).count();
+        begin=Clock::now();
+#endif
         buffers.push_back(p); bytes+=n*sizeof(T);
         if(data){check(cudaMemcpy(p,data,n*sizeof(T),cudaMemcpyHostToDevice));h2d+=n*sizeof(T);}
+#ifdef LA_PROFILE_PREPARATION
+        if(data)transfer_s+=std::chrono::duration<double>(Clock::now()-begin).count();
+#endif
         return p;
     }
 };
@@ -200,6 +213,9 @@ int solve(const la::BackendInput& a,const la::InputV2* in,la::Cost* output,
             check(cudaMemcpy(&completed,done,4,cudaMemcpyDeviceToHost));
             std::swap(queue,next);
         }
+#ifdef LA_PROFILE_PREPARATION
+        std::printf("LA_DEVICE_PREP allocation_s=%.9f h2d_wall_s=%.9f\n",mem.allocate_s,mem.transfer_s);
+#endif
         metrics->resident_s=seconds(t);t=Clock::now();
         unsigned bad;check(cudaMemcpy(&bad,err,4,cudaMemcpyDeviceToHost));
         if(bad)throw std::domain_error("unsupported numeric");

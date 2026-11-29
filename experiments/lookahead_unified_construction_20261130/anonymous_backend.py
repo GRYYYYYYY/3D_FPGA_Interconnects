@@ -9,7 +9,7 @@ for rel in ['include/backend.hpp','include/mapping_v2.hpp','include/workload.hpp
             'round6_1/prepare_v2.hpp','round6_1/backend_v2.cpp','round6_1/frontier_gpu.cu','round6_1/batch_backend.cpp',
             'round6_1/cuda_solver61.cuh','round6_1/dense_mapped.cu','native_outer/vpr_live.cpp']:
     contents[rel]=(src/rel).read_bytes()
-for name in ['reference.hpp','reference_test.cpp','mapping_test.cpp','backend_test.cpp','SEMANTIC_CONTRACT.md']:
+for name in ['reference.hpp','reference_test.cpp','mapping_test.cpp','backend_test.cpp','check_device_waves.hpp','SEMANTIC_CONTRACT.md']:
     contents[name]=(here/name).read_bytes()
 contents['BUILD.sh']=b'''#!/bin/sh
 set -eu
@@ -27,6 +27,12 @@ if command -v nvcc >/dev/null 2>&1; then
   for backend in frontier_gpu dense_mapped; do
     nvcc -O3 -std=c++17 -arch=sm_90 --ftz=false --fmad=false --shared -Xcompiler -fPIC -Iinclude round6_1/$backend.cu -o $backend.so
   done
+  nvcc -O3 -std=c++17 -arch=sm_90 --ftz=false --fmad=false --shared -Xcompiler -fPIC -DLA_CHECK_DEVICE_WAVES -I. -Iinclude round6_1/frontier_gpu.cu -o trace.so
+  if [ "${RUN_GPU_TESTS:-0}" = 1 ]; then
+    ./backend_test ./trace.so
+    ./backend_test ./frontier_gpu.so
+    ./backend_test ./dense_mapped.so
+  fi
 fi
 '''
 contents['README.txt']=b'''The fixed rule is h=20 with pairwise FP32 RN additions and per-source snapshot waves. Run sh BUILD.sh in a clean extraction to compile and exercise the independent bounded CPU tests. A CUDA 12.8 toolkit with sm_90 support enables the device builds. The native_outer adapter is included to document the VPR entry point; it is included inside the native sampler TU. Full router builds and large FPGA benchmark inputs require the bound VTR installation described in the research artifact. No accelerator is required for the CPU tests.

@@ -2,7 +2,7 @@
 from run_native import here,sha
 import json,zipfile
 from pathlib import Path
-include={'receipt.json','invocation.json','environment.json','loader.json','command.json','done.json','memory.csv','process.log','device_tests.txt','prepare.log','compile.log','exit'}
+include={'receipt.json','invocation.json','environment.json','loader.json','command.json','done.json','memory.csv','process.log','device_tests.txt','prepare.log','compile.log','trace_compile.log','profile_compile.log','exit','queue-ended.json','capacity-ended.json'}
 def archive():
     out=here/'raw_records.zip'
     with zipfile.ZipFile(out.with_suffix('.tmp'),'w',zipfile.ZIP_DEFLATED,compresslevel=7) as z:

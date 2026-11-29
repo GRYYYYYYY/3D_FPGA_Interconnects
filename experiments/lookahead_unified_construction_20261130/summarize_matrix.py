@@ -6,7 +6,7 @@ from report_native_joint import log_evidence
 def write_csv(name,rows):
     if not rows:return
     with (here/name).open('w') as f:
-        wr=csv.DictWriter(f,fieldnames=list(rows[0]));wr.writeheader();wr.writerows(rows)
+        wr=csv.DictWriter(f,fieldnames=list(rows[0]),lineterminator="\n");wr.writeheader();wr.writerows(rows)
 def read(p):return json.loads(p.read_text())
 def val(lines,pattern):
     matches=re.findall(pattern,'\n'.join(lines))
