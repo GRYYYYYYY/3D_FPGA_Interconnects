@@ -22,7 +22,7 @@ The normalized BNN replay counted 158.75 million pending entries against 8.87 bi
 
 The independent BNN native separable diagnostic exceeded both +5% QoR thresholds. Its nested call to the map builder and unimplemented serializer are documented in native_alternatives.md. Both diagnostic routes passed independent FULL/STA.
 
-- software_research_status: BNN matched block complete, GEMM formal block active. LSTM, holdout and bounded-batch outcomes pending.
+- software_research_status: BNN matched block complete. The first two complete GEMM repeats passed all 18 route readbacks and QoR thresholds. The worker completed its block on 29 November at 19:26 UTC. The platform then requested a new device login during terminal-state polling. The single allocation owner can resume from the existing job ID and cumulative ledger. GEMM repeat three, LSTM, holdout and bounded-batch outcomes remain pending.
 - paper_status: independent working manuscript. The complete fallback is a9a2b1c2598a9b779ac539e6e53a18af55794d49.
 - fpga_status: original user pause retained.
 - whole_task_complete: false
