@@ -1,6 +1,6 @@
 """One private, receipt-producing native invocation."""
 from pathlib import Path
-import hashlib,json,os,resource,struct,subprocess,sys,time
+import socket,hashlib,json,os,resource,struct,subprocess,sys,time
 here=Path(__file__).resolve().parent
 root=here.parents[2]
 v3=root/'3D_FPGA_Interconnects_EXPERIMENT_V3/experiments/dac2027_unified_v3'
@@ -44,7 +44,7 @@ def run(case,arm,rep,phase):
             env['LA_SAMPLE_OUTPUT']=str(out/'samples.bin')
             if arm!='generic': env['LA_CHECK_MAPPING']='1'
     if arm=='ref' and hold: env['R61_CAPTURE']=str(out/'capture')
-    (out/'invocation.json').write_text(json.dumps(dict(command=cmd,environment=env),indent=2))
+    (out/'invocation.json').write_text(json.dumps(dict(command=cmd,environment=env,host=socket.gethostname(),affinity=sorted(os.sched_getaffinity(0)),gpu=os.environ.get("CUDA_VISIBLE_DEVICES")),indent=2))
     env=dict(os.environ,**env)
     if phase=='formal':
         for f in [Path(cmd[1]),Path(cmd[2]),out/'packed.net',out/'fixed.place',out/'rr_graph.xml']:

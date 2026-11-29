@@ -34,6 +34,9 @@ if case=='dev':
     (folder/'environment.json').write_text(json.dumps(env,indent=2))
     for arm in ['generic','GPU_M1','GPU_M2']:
         if run('bnn',arm,0,'qual'):raise RuntimeError('BNN qualification failed '+arm)
+elif case=='capacity':
+    from batch_profile import execute
+    execute()
 else:
     from matrix import execute
     which, first, last = case.split('-')

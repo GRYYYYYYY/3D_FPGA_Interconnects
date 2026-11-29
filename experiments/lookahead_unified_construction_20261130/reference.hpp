@@ -3,8 +3,8 @@
 #include "bucket61.hpp"
 
 namespace unified {
-template<class Workload>
-std::vector<la::Cost> reference(const Workload& w, size_t sample) {
+template<class Workload,class Observe=la61::NoWaveObserver>
+std::vector<la::Cost> reference(const Workload& w, size_t sample,Observe observe={}) {
     const auto n = w.h.nodes;
     constexpr unsigned absent = UINT32_MAX;
     std::vector<la::Cost> labels(n, {INFINITY, INFINITY});
@@ -25,11 +25,17 @@ std::vector<la::Cost> reference(const Workload& w, size_t sample) {
     while (recorded < targets) {
         unsigned key = *std::min_element(pending.begin(), pending.end());
         if (key == absent) break;
+        std::vector<size_t> active;
         auto proposal = labels;
         for (size_t u = 0; u < n; ++u) {
             if (pending[u] != key) continue;
             pending[u] = absent;
             expanded[u] = true;
+            active.push_back(u);
+        }
+        if constexpr (!std::is_same_v<Observe,la61::NoWaveObserver>)
+            observe(key,labels,pending,expanded,output);
+        for (auto u : active) {
             for (auto i = w.row[u]; i < w.row[u+1]; ++i) {
                 auto v = w.edge[i].dst;
                 int eligible = la::eligible(w.node[u], w.node[v]);
