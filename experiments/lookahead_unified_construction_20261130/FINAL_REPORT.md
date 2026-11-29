@@ -1,14 +1,28 @@
-# Interim research checkpoint
+# Research checkpoint
 
-The fixed-rule CPU implementations of both the explicit compact mapping and the source/geometry mapping reproduce all complete sample outputs and serialized wire maps on GEMM, BNN, LSTM and both vertical-density holdouts. On BNN all three new GPU frontier configurations passed the same identity tests. The old map-construction timer includes conversion, backend service and native finalization. Directly timing that scope matters because resident search occupies only 0.362 s of the original 3.052 s BNN mean.
+On BNN the geometric mapping reduced mean Lookahead Construction Time from 3.147 s with the general frontier and 3.170 s with the older dense GPU to 2.199 s. All arms used all 40 sampled wires. On the same H100 worker this difference reduced mean End-to-End Process Time from 65.460 s with the general frontier to 64.241 s. Three independent fresh processes supplied each mean. The fastest fixed-rule CPU representation was also geometric, at 8.877 s construction and 70.822 s process. These results freeze the BNN-selected deployable choices. Final interpretation across the original circuits and density holdouts remains open.
 
-The independent CPU reference passed wave-state comparisons, a same-bucket reopening fixture, migration and stale-entry checks, an ordered-prefix termination fixture and the FP32 extension-order counterexample. The BNN replay found 158.75 million pending-list inspections against 8.87 billion dense slots for still-live sources. It verified all sample bytes. Logical prefix overlap motivates a separate qualified resource diagnostic and cannot be read as DRAM traffic.
+| BNN arm | Lookahead Construction Time (s, mean ± sample SD) | End-to-End Process Time (s, mean ± sample SD) |
+|---|---:|---:|
+| Stock | 59.940 ± 0.388 | 121.875 ± 0.374 |
+| Native-preserving Pipeline CPU | 10.460 ± 0.131 | 72.429 ± 0.153 |
+| Fixed-rule CPU, dense map | 9.843 ± 0.214 | 71.994 ± 0.236 |
+| Fixed-rule CPU, explicit IPIN map | 9.227 ± 0.187 | 71.367 ± 0.322 |
+| Fixed-rule CPU, geometric map | 8.877 ± 0.049 | 70.822 ± 0.115 |
+| Dense GPU | 3.170 ± 0.014 | 65.380 ± 0.268 |
+| General frontier GPU | 3.147 ± 0.091 | 65.460 ± 0.194 |
+| Frontier GPU, explicit IPIN map | 2.476 ± 0.014 | 65.012 ± 0.541 |
+| Frontier GPU, geometric map | 2.199 ± 0.017 | 64.241 ± 0.039 |
 
-The three-layer variant failed the native CHANZ layer-index check. D3 and D12 were generated, packed, placed and fully routed; their independent reference outputs happen to agree despite different edge populations. On a separate serialization-free native BNN comparison, separable exceeded the 5% QoR thresholds. The pinned and upstream source checks both found a complete nested map dependency.
+The 27 BNN routes passed independent native FULL checking, STA, zero overuse and the paired Stock QoR thresholds. Each new GPU representation also matched the complete fixed-rule CPU sample and wire-map bytes on GEMM in qualification. Both CPU representations matched on all five inputs. The new architecture inputs share the convolution circuit and two layers, while changing the actual vertical connectivity. Each of their independent CPU references produces 72,764 finite source-to-opposite-layer output cells across 40 jobs. A three-layer graph failed the native CHANZ layer-index check.
 
-**Execution remains active.** The single allocation owner runs the formal BNN development comparison, GEMM, LSTM and the holdout blocks. The CPU observer performs independent route rereads. A single bounded-batch diagnostic follows resource release from the formal queue. BUDGET.json and ALLOCATION_LEDGER.json distinguish forecasts, returned runtime and conservative charging. The matched performance interpretation, peak-memory classification and paper closure await those receipts.
+The BNN geometric representation copied 453.5 MB of host input to the device, including graph and job data, compared with 1,070.7 MB for the generic frontier. Their requested device allocations were 6.53 and 7.15 GB. The dense traversal requires only 4.52 GB because it omits the frontier work lists. Sampled device occupancy and bounded-batch results await the reserved diagnostics.
 
-- software_research_status: qualified CPU on five inputs and frontier GPU on BNN; formal matrix in progress
-- paper_status: independent working revision; fallback at a9a2b1c2598a9b779ac539e6e53a18af55794d49
-- fpga_status: user pause maintained throughout software work
+The normalized BNN replay counted 158.75 million pending entries against 8.87 billion live dense slots. Prefix requests totaled 10.65 GB, with a per-round union of 2.86 GB. A CPU grouping probe recovered all 102,918,965 source memberships. The qualified generic search consumed 0.208 s of a 3.194 s cold construction. The additional candidate limits in-flight sources. Cross-source grouping has no measured GPU speed or physical-traffic result.
+
+The independent BNN native separable diagnostic exceeded both +5% QoR thresholds. Its nested call to the map builder and unimplemented serializer are documented in native_alternatives.md. Both diagnostic routes passed independent FULL/STA.
+
+- software_research_status: BNN matched block complete, GEMM formal block active. LSTM, holdout and bounded-batch outcomes pending.
+- paper_status: independent working manuscript. The complete fallback is a9a2b1c2598a9b779ac539e6e53a18af55794d49.
+- fpga_status: original user pause retained.
 - whole_task_complete: false

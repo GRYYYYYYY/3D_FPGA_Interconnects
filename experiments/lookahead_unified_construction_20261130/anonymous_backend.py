@@ -9,6 +9,14 @@ for rel in ['include/backend.hpp','include/mapping_v2.hpp','include/workload.hpp
             'round6_1/prepare_v2.hpp','round6_1/backend_v2.cpp','round6_1/frontier_gpu.cu','round6_1/batch_backend.cpp',
             'round6_1/cuda_solver61.cuh','round6_1/dense_mapped.cu','native_outer/vpr_live.cpp']:
     contents[rel]=(src/rel).read_bytes()
+# Include the actual native high-resolution outer timer and sampler translation units.
+installation=here.parents[2]
+timed=installation/'3D_FPGA_Interconnects_EXPERIMENT_V3/experiments/dac2027_unified_v3'
+for name in ('router_lookahead_map_utils.cpp','vpr_bridge.cpp','native_stage_memory.h','io.hpp','backend.hpp','workload.hpp'):
+    contents['native_outer/'+name]=(src/'native_outer'/name).read_bytes()
+contents['native_outer/router_lookahead_map.cpp']=(timed/'build/candidate/router_lookahead_map.cpp').read_bytes()
+contents['native_outer/e2_timer.hpp']=(timed/'e2_timer.hpp').read_bytes()
+contents['native_outer/native_cpu_trace.h']=(installation/'3D_FPGA_Interconnects/vendor/vtr_cpu_slices/vpr/src/util/native_cpu_trace.h').read_bytes()
 for name in ['reference.hpp','reference_test.cpp','mapping_test.cpp','backend_test.cpp','check_device_waves.hpp','SEMANTIC_CONTRACT.md']:
     contents[name]=(here/name).read_bytes()
 contents['BUILD.sh']=b'''#!/bin/sh
@@ -35,7 +43,7 @@ if command -v nvcc >/dev/null 2>&1; then
   fi
 fi
 '''
-contents['README.txt']=b'''The fixed rule is h=20 with pairwise FP32 RN additions and per-source snapshot waves. Run sh BUILD.sh in a clean extraction to compile and exercise the independent bounded CPU tests. A CUDA 12.8 toolkit with sm_90 support enables the device builds. The native_outer adapter is included to document the VPR entry point; it is included inside the native sampler TU. Full router builds and large FPGA benchmark inputs require the bound VTR installation described in the research artifact. No accelerator is required for the CPU tests.
+contents['README.txt']=b'''The fixed rule is h=20 with pairwise FP32 RN additions and per-source snapshot waves. Run sh BUILD.sh in a clean extraction to compile and exercise the independent bounded CPU tests. A CUDA 12.8 toolkit with sm_90 support enables the device builds. The native_outer directory includes both complete compiled VPR translation units, their timing and diagnostics headers and the sampler bridge. The sampler includes vpr_bridge.cpp, which includes vpr_live.cpp. Keep the sibling include directory and its mapping header in the same relative position. Compile the native units with the include paths and configuration of the matched native VPR build. Full router builds and large FPGA benchmark inputs require the bound VTR installation described in the research artifact. No accelerator is required for the CPU tests.
 '''
 for path,body in contents.items():
     assert not re.search(rb'/inspire/|guoruiyuan|GRYYYYYYY|/root/',body),path
