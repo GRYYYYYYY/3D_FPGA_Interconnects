@@ -28,6 +28,13 @@ with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as z:
     for p in files:
         info=zipfile.ZipInfo(p.relative_to(here).as_posix(),date_time=(2026,11,18,0,0,0))
         info.compress_type=zipfile.ZIP_DEFLATED;z.writestr(info,p.read_bytes())
+    extras=[here/'anonymous_backend.zip',here/'construction_figures.py',here/'publish_results.py',*sorted((here/'data').glob('*'))]
+    for p in extras:
+        if p.suffix!='.zip':
+            assert not any(s in p.read_text() for s in ['/inspire/','guoruiyuan','GRYYYYYYY']),p
+        info=zipfile.ZipInfo(p.relative_to(here).as_posix(),date_time=(2026,11,30,0,0,0))
+        info.compress_type=zipfile.ZIP_DEFLATED
+        z.writestr(info,p.read_bytes())
     z.writestr(zipfile.ZipInfo('BUILD.txt', date_time=(2026,11,18,0,0,0)),'Compile main.tex with latexmk -pdf main.tex. Requires TeX Live with TikZ, PGFPlots and Latin Modern fonts. The IEEEtran and algorithm packages are included.\n')
 os.environ['SOURCE_DATE_EPOCH']='1794960000'
 os.environ['FORCE_SOURCE_DATE']='1'

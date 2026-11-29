@@ -9,7 +9,9 @@ def render():
     raw=list(csv.DictReader((data/'formal_raw.csv').open()))
     pairs=list(csv.DictReader((data/'formal_paired.csv').open()))
     select=load('selection.json')
-    final=select['mapped'];cpu=select['rule_cpu']
+    if any(r['qor_pass']!='True' for r in pairs):
+        raise ValueError('Paired quality threshold exceeded. Review failed arms before publication.')
+    final=select['mapped']
     times=defaultdict(dict)
     for r in raw:
         if r['route_readback']!='True':raise ValueError('unqualified readback')
@@ -29,7 +31,7 @@ def render():
     for label,k in opts:
         cells=[]
         for case in order:
-            arm=native.get(case) if k=='native' else cpu if k=='rule' else k
+            arm=native.get(case) if k=='native' else (min(('alt_cpu','M1','M2'),key=lambda a:avg(case,a,0)) if case in native else None) if k=='rule' else k
             if not arm or (case,arm) not in times:cells.append('--');continue
             cells.append(f'{avg(case,arm,0):.2f} / {avg(case,arm,1):.2f}')
         lines.append(' & '.join([label,*cells]))
@@ -52,8 +54,23 @@ def render():
     content+='The corresponding D3 and D12 ratios were '+ ' and '.join(f'${x:.2f}\\times$' for x in gains[3:])+'. The denominator is a per-input conservative comparison bound. '
     content+='The deployable general backend selected on BNN was '+{'alt_cuda':'dense','generic':'frontier'}[select['deployable_generic']]+'. '
     content+='Stock-to-mapped process speedups across the three original inputs were '+', '.join(f'${x:.2f}\\times$' for x in proc[:3])+'. '
-    content+=f'With the remaining stages fixed, eliminating construction entirely from the mapped process would give at most ${max(share):.2f}\\times$ additional process speedup across the five inputs.\n'
+    cpu_gains=[speed(c,min(('alt_cpu','M1','M2'),key=lambda a:avg(c,a,0)),final,0) for c in order[:3]]
+    content+='Against the fastest same-rule CPU representation on each original input, the corresponding construction ratios were '+', '.join(f'${x:.2f}\\times$' for x in cpu_gains)+'. '
+    process_relative=[speed(c,strongest[c],final,1) for c in order]
+    content+=f'Paired end-to-end ratios relative to the strongest general GPU ranged from ${min(process_relative):.3f}\\times$ to ${max(process_relative):.3f}\\times$. '
+    content+=f'With the remaining stages fixed, eliminating construction entirely from the mapped process gives a largest mean bound of ${max(share):.2f}\\times$ additional process speedup across the five inputs.\n'
     content+=r'\input{tables/qor_bounds}'+'\n'
+    capacity=list(csv.DictReader((data/'batch_capacity.csv').open()))
+    def measured(size,arm):
+        r=next(r for r in capacity if r['arm']==arm and int(r['batch'])==size)
+        return (float(r['device_used_mib'])-float(r['idle_mib']))/1024
+    bars('bounded_memory',['4','16','40'],['Frontier','Geometry'],[[measured(b,a) for b in (4,16,40)] for a in ('generic','GPU_M2')],
+         'BNN sampled GPU memory above the initial device occupancy. The x-axis gives the maximum number of in-flight sources. Each point completes all 40 native samples.','GiB')
+    content+=r'\subsection{In-flight storage and time}'+ '\n'+r'\input{figures/bounded_memory}'+'\n'
+    geometry={int(r['batch']):r for r in capacity if r['arm']=='GPU_M2'}
+    content+=f"Reducing the batch limit from 40 to four changes sampled geometric GPU memory from {measured(40,'GPU_M2'):.2f} to {measured(4,'GPU_M2'):.2f} GiB above idle. "
+    content+=f"The corresponding complete builds take {float(geometry[40]['construction_s']):.2f} and {float(geometry[4]['construction_s']):.2f} s in the identity-checked capacity diagnostic. "
+    content+="The shared input graph is transferred again for each batch. Both the generic and geometric implementations receive the same batch limit. Samples are measured at 100 ms intervals and can miss a short peak. All tested tasks fit on one H100 at full concurrency.\n"
     write('sections/matched_results.tex',content)
     return dict(strongest=strongest,domain_speedup=gains,process_speedup=proc,process_bound=share)
 if __name__=='__main__':print(render())
