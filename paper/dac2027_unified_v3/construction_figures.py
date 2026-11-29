@@ -5,7 +5,7 @@ here=Path(__file__).resolve().parent
 data=here/'data';fig=here/'figures';tables=here/'tables'
 names={'bnn':'BNN','gemm':'GEMM','lstm':'LSTM','density3':'D3','density12':'D12'}
 def write(name,body): (here/name).write_text(body.strip()+'\n')
-def bars(name,labels,groups,values,caption,ylabel,stacked=False):
+def bars(name,labels,groups,values,caption,ylabel,stacked=False,errors=None):
     styles=['blue!65!black','teal!65','orange!75','violet!60','gray!65']
     text=[r'\begin{figure}[t]\centering',r'\begin{tikzpicture}',
           r'\begin{axis}[width=\columnwidth,height=3.55cm,'+('ybar stacked' if stacked else 'ybar')+
@@ -15,7 +15,11 @@ def bars(name,labels,groups,values,caption,ylabel,stacked=False):
           r'legend style={font=\scriptsize,draw=none,at={(0.5,1.04)},anchor=south},legend columns=3]']
     for k,(g,vs) in enumerate(zip(groups,values)):
         coords=' '.join('(%s,%.5f)'%(x,y) for x,y in zip(labels,vs))
-        text.append(r'\addplot[fill='+styles[k]+',draw=none] coordinates {'+coords+'};')
+        options='fill='+styles[k]+',draw=none'
+        if errors is not None:
+            coords=' '.join('(%s,%.5f) +- (0,%.5f)'%(x,y,e) for x,y,e in zip(labels,vs,errors[k]))
+            options+=',error bars/.cd,y dir=both,y explicit,error bar style={draw=black,thin}'
+        text.append(r'\addplot['+options+'] coordinates {'+coords+'};')
         text.append(r'\addlegendentry{'+g+'}')
     text+=[r'\end{axis}\end{tikzpicture}',r'\caption{'+caption+r'}\label{fig:'+name+'}',r'\end{figure}']
     write('figures/'+name+'.tex','\n'.join(text))

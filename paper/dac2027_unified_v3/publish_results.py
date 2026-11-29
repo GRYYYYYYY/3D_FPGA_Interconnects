@@ -40,7 +40,9 @@ def render():
     write('tables/qor_bounds.tex',table('Worst changes across the three paired routes of the mapped GPU relative to Stock. Each route passed independent FULL and STA reread.','bounds','lrrrrr',
             'Metric & GEMM & BNN & LSTM & D3 & D12',[' & '.join([label,*[f"{max(float(r[k]) for r in pairs if r['case']==case and r['arm']==final):+.2f}"+r'\%' for case in order]]) for label,k in [('CPD','cpd_delta_pct'),('Wirelength','wl_delta_pct')]]))
     bars('gpu_arms',['BNN','GEMM'],['Dense','Frontier','Compact','Geometry'],[[avg(c,arm,0) for c in ['bnn','gemm']] for arm in ['alt_cuda','generic','GPU_M1','GPU_M2']],
-         'Cold construction on the two ablation inputs. Frontier, Compact and Geometry use identical sparse traversal kernels.','Seconds')
+         'Cold construction on the two ablation inputs. Bars give means and whiskers give one sample standard deviation. Frontier, Compact and Geometry share their sparse traversal kernels.','Seconds',
+         errors=[[statistics.stdev(t[0] for t in times[c,arm].values()) for c in ('bnn','gemm')]
+                 for arm in ('alt_cuda','generic','GPU_M1','GPU_M2')])
     strongest={case:min(('alt_cuda','generic'),key=lambda arm:avg(case,arm,0)) for case in order}
     gains=[speed(c,strongest[c],final,0) for c in order]
     proc=[speed(c,'stock',final,1) for c in order]
