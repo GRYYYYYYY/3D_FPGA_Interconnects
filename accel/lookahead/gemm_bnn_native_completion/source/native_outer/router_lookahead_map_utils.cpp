@@ -1,5 +1,6 @@
 #include "io.hpp"
 #include "backend.hpp"
+#include "../include/mapping_v2.hpp"
 #include <dlfcn.h>
 #include <chrono>
 #include "native_stage_memory.h"

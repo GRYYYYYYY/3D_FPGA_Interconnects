@@ -1,0 +1,61 @@
+// Deliberately direct specification for differential testing on bounded graphs.
+#pragma once
+#include "bucket61.hpp"
+
+namespace unified {
+template<class Workload>
+std::vector<la::Cost> reference(const Workload& w, size_t sample) {
+    const auto n = w.h.nodes;
+    constexpr unsigned absent = UINT32_MAX;
+    std::vector<la::Cost> labels(n, {INFINITY, INFINITY});
+    std::vector<unsigned> pending(n, absent);
+    std::vector<bool> expanded(n), wanted(w.h.cells);
+    std::vector<la::Cost> output(w.h.cells, {la::missing(), la::missing()});
+    size_t targets = 0, recorded = 0;
+    for (size_t u = 0; u < n; ++u) {
+        int cell = w.cell[sample*n + u];
+        if (w.node[u].type == 1 && cell >= 0 && !wanted[cell]) {
+            wanted[cell] = true;
+            ++targets;
+        }
+    }
+    auto src = w.job[sample].source;
+    labels[src] = {0, 0};
+    pending[src] = 0;
+    while (recorded < targets) {
+        unsigned key = *std::min_element(pending.begin(), pending.end());
+        if (key == absent) break;
+        auto proposal = labels;
+        for (size_t u = 0; u < n; ++u) {
+            if (pending[u] != key) continue;
+            pending[u] = absent;
+            expanded[u] = true;
+            for (auto i = w.row[u]; i < w.row[u+1]; ++i) {
+                auto v = w.edge[i].dst;
+                int eligible = la::eligible(w.node[u], w.node[v]);
+                if (eligible < 0) break;
+                if (!eligible) continue;
+                auto cost = w.cost[w.node[v].cost];
+                la::Cost pair{labels[u].delay + cost.delay, labels[u].congestion + cost.congestion};
+                if (!la::numeric(pair.delay) || !la::numeric(pair.congestion))
+                    throw std::domain_error("candidate outside FP32 domain");
+                if (la61::less(pair, proposal[v])) proposal[v] = pair;
+            }
+        }
+        for (size_t v = 0; v < n; ++v)
+            if (la61::less(proposal[v], labels[v])) pending[v] = la61::bits(proposal[v].delay) >> 20;
+        labels.swap(proposal);
+        if (std::find(pending.begin(), pending.end(), key) != pending.end()) continue;
+        for (size_t u = 0; u < n; ++u) {
+            if (!expanded[u]) continue;
+            expanded[u] = false;
+            int cell = w.cell[sample*n + u];
+            if (w.node[u].type != 1 || cell < 0) continue;
+            bool first = std::isnan(output[cell].delay);
+            if (first || la61::less(labels[u], output[cell])) output[cell] = labels[u];
+            recorded += first;
+        }
+    }
+    return output;
+}
+}

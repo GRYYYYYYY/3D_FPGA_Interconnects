@@ -34,8 +34,9 @@ template<class Directory> struct ScratchT {
  explicit ScratchT(size_t n):label(n),proposal(n),pending(n),seen(n),counts(n),version(n),prop_parent(n),in_closed(n),ever(n){touched.reserve(n);closed.reserve(n);active.reserve(n);}
 };
 // All mutable state is reset inside E1. No persistent graph residency or fallback.
-template<bool PROFILE,class W,class D>
-Profile search(const W& w,size_t q,uint32_t nt,unsigned shift,ScratchT<D>& s,la::Cost* out,bool witness=false,uint64_t edge_budget=500000000,uint64_t member_budget=0){
+struct NoWaveObserver {};
+template<bool PROFILE,class W,class D,class Observer=NoWaveObserver>
+Profile search(const W& w,size_t q,uint32_t nt,unsigned shift,ScratchT<D>& s,la::Cost* out,bool witness=false,uint64_t edge_budget=500000000,uint64_t member_budget=0,Observer observe={}){
  Profile p;p.targets=nt;const uint32_t absent=UINT32_MAX;const la::Cost inf={INFINITY,INFINITY};
  std::fill(s.label.begin(),s.label.end(),inf);std::fill(s.pending.begin(),s.pending.end(),absent);std::fill(s.seen.begin(),s.seen.end(),0);std::fill(s.in_closed.begin(),s.in_closed.end(),0);std::fill(s.ever.begin(),s.ever.end(),0);
  std::fill(s.version.begin(),s.version.end(),0);s.directory.clear();s.closed.clear();s.touched.clear();s.active.clear();
@@ -51,6 +52,9 @@ Profile search(const W& w,size_t q,uint32_t nt,unsigned shift,ScratchT<D>& s,la:
   ++p.min_select;auto it=s.directory.begin();uint32_t b=it->first;s.active=std::move(it->second);s.directory.erase(it);entries-=s.active.size();
   size_t valid=0;for(auto u:s.active){if(s.pending[u]!=b){++p.stale;continue;}s.pending[u]=absent;s.active[valid++]=u;if(!s.in_closed[u]){s.in_closed[u]=1;s.closed.push_back(u);}if(PROFILE){p.repeat_nodes+=s.ever[u]!=0;s.ever[u]=1;}}
   s.active.resize(valid);p.processed+=valid;s.touched.clear();Wave ws={b,valid,0,0,0,0,0};std::array<uint64_t,16> banks{};
+  if constexpr (!std::is_same_v<Observer,NoWaveObserver>) {
+   if(valid) observe(b,s);
+  }
   for(auto u:s.active){
    const auto parent=s.label[u];
    for(uint64_t k=w.row[u];k<w.row[u+1];++k){

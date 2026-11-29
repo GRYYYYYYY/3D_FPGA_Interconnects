@@ -24,18 +24,53 @@ static bool la_live(const Jobs& jobs,const std::vector<WireSampleGroup>& groups,
  if(nodes.size()>UINT32_MAX || edges.size()>=UINT32_MAX || jobs.size()>UINT32_MAX || nc>UINT32_MAX)
   throw std::runtime_error("backend shape exceeds ABI");
  std::vector<la::Job> desc;std::vector<uint32_t> ord(groups.size(),0);std::vector<int32_t> mapping;
- mapping.reserve(jobs.size()*nodes.size());
+ const char* format=std::getenv("VPR_LA_MAPPING");
+ bool compact=format && std::string(format)=="M1", geometry=format && std::string(format)=="M2";
+ if(format && !compact && !geometry) throw std::runtime_error("unknown mapping ABI");
+ bool audit=std::getenv("LA_CHECK_MAPPING")!=nullptr;
+ if(format && nc>INT32_MAX) throw std::runtime_error("cell index exceeds signed ABI");
+ std::vector<RRNodeId> pins;
+ std::vector<int> rr_to_pin;
+ std::vector<la::Pin> pin_geometry;
+ std::vector<la::Wire> wires;
+ if(format) {
+  rr_to_pin.assign(nodes.size(),-1);
+  for(auto n:r.nodes()) if(r.node_type(n)==e_rr_type::IPIN) {
+   rr_to_pin[size_t(n)]=pins.size();
+   pins.push_back(n);
+   if(geometry) {
+    auto xy=get_adjusted_rr_position(n);
+    pin_geometry.push_back({r.node_xlow(n),r.node_ylow(n),r.node_layer_low(n),xy.first,xy.second});
+   }
+  }
+ }
+ mapping.reserve(jobs.size()*(compact?pins.size():geometry?0:nodes.size()));
  for(auto j:jobs) {
   const auto& g=groups[j.group];desc.push_back({uint32_t(size_t(j.node)),uint32_t(j.group),ord[j.group]++,g.from_layer,uint32_t(g.segment->seg_index),uint32_t(g.channel)});
   int sx=r.node_xlow(j.node),sy=r.node_ylow(j.node);
   if(r.node_direction(j.node)==Direction::DEC){sx=r.node_xhigh(j.node);sy=r.node_yhigh(j.node);}
-  for(auto n:r.nodes()){
+  if(geometry) {
+   auto type=r.node_type(j.node);
+   auto dir=r.node_direction(j.node);
+   wires.push_back({r.node_xlow(j.node),r.node_xhigh(j.node),r.node_ylow(j.node),r.node_yhigh(j.node),
+     r.node_layer_low(j.node),type==e_rr_type::CHANX?0u:type==e_rr_type::CHANY?1u:2u,
+     dir==Direction::DEC?-1:dir==Direction::INC?1:0});
+  }
+  auto native_cell=[&](RRNodeId n){
    int32_t index=-1;
    if(r.node_type(n)==e_rr_type::IPIN && r.node_xlow(n)>=sx && r.node_ylow(n)>=sy){
     auto xy=get_xy_deltas(j.node,n);uint64_t cell=(r.node_layer_low(n)*grid.width()+std::abs(xy.first))*grid.height()+std::abs(xy.second);
     if(cell>=nc || cell>INT32_MAX)throw std::runtime_error("backend IPIN map out of bounds");index=cell;
    }
-   mapping.push_back(index);
+   return index;
+  };
+  if(!format) for(auto n:r.nodes()) mapping.push_back(native_cell(n));
+  if(compact) for(auto n:pins) mapping.push_back(native_cell(n));
+  if(audit && format) for(auto n:r.nodes()) {
+   int i=rr_to_pin[size_t(n)];
+   int candidate=i<0?-1:compact?mapping[(desc.size()-1)*pins.size()+i]:
+       la::phi(wires.back(),pin_geometry[i],grid.width(),grid.height());
+   if(candidate!=native_cell(n)) throw std::runtime_error("geometry differs from native cell");
   }
  }
  std::vector<la::Cost> out(jobs.size()*nc);std::vector<la::Stats> stats(jobs.size());
@@ -46,11 +81,25 @@ static bool la_live(const Jobs& jobs,const std::vector<WireSampleGroup>& groups,
  double conversion=seconds(begin);
  struct Library {void* handle;~Library(){if(handle)dlclose(handle);}} lib{dlopen(library,RTLD_NOW|RTLD_LOCAL|RTLD_NODELETE)};
  if(!lib.handle)throw std::runtime_error(dlerror());
- auto backend=reinterpret_cast<la::Backend>(dlsym(lib.handle,"la_backend_v1"));
- if(!backend)throw std::runtime_error("la_backend_v1 symbol missing");
  char error[1024]={};la::BackendMetrics m={};
- if(backend(&input,out.data(),stats.data(),&m,error,sizeof(error)))throw std::runtime_error(error);
- if(m.version!=1 || (m.kind!=1 && m.kind!=2))throw std::runtime_error("invalid backend metrics ABI");
+ if(format) {
+  input.version=2;
+  input.cells=nullptr;
+  la::InputV2 v2={2,input,{compact?la::Mapping::compact:la::Mapping::geometry,
+      uint32_t(grid.width()),uint32_t(grid.height()),uint32_t(pins.size()),rr_to_pin.data(),
+      mapping.data(),wires.data(),pin_geometry.data()}};
+  auto fn=reinterpret_cast<la::BackendV2>(dlsym(lib.handle,"la_backend_v2"));
+  if(!fn)throw std::runtime_error("requested backend lacks ABI v2");
+  if(fn(&v2,out.data(),stats.data(),&m,error,sizeof(error)))throw std::runtime_error(error);
+  VTR_LOG("LA_MAPPING mode=%s pins=%zu ids_bytes=%zu index_bytes=%zu table_bytes=%zu geometry_bytes=%zu audited=%d\n",
+    format,pins.size(),pins.capacity()*sizeof(RRNodeId),rr_to_pin.capacity()*sizeof(int),
+    mapping.capacity()*sizeof(int),wires.capacity()*sizeof(la::Wire)+pin_geometry.capacity()*sizeof(la::Pin),audit);
+ } else {
+  auto fn=reinterpret_cast<la::Backend>(dlsym(lib.handle,"la_backend_v1"));
+  if(!fn)throw std::runtime_error("requested backend lacks ABI v1");
+  if(fn(&input,out.data(),stats.data(),&m,error,sizeof(error)))throw std::runtime_error(error);
+ }
+ if(m.version!=(format?2u:1u) || (m.kind!=1 && m.kind!=2))throw std::runtime_error("invalid backend metrics ABI");
  for(auto s:stats)if(s.status!=la::OK)throw std::runtime_error("incomplete live sample");
  auto merge_begin=Clock::now();
  for(size_t q=0;q<jobs.size();++q){size_t i=q*nc;auto& map=results[jobs[q].group];
