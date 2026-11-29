@@ -5,7 +5,7 @@ import csv,json,shutil,subprocess
 dest=root/'LA_unified_paper/paper/dac2027_unified_v3'
 def export():
     close()
-    for name in ['selection.json','batch_capacity.csv','BASELINE_MANIFEST.json']:
+    for name in ['selection.json','batch_capacity.csv','full_size_memory.csv','BASELINE_MANIFEST.json']:
         shutil.copyfile(here/name,dest/'data'/name)
     for name in ['formal_raw.csv','formal_paired.csv','formal_summary.csv','strong_comparisons.csv']:
         with (here/name).open() as f,(dest/'data'/name).open('w') as out:

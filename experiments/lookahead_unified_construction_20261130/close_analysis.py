@@ -43,6 +43,21 @@ def close():
             cap['total_h2d']=sum(int(re.search(r'h2d_bytes=(\d+)',x)[1]) for x in r['metrics'] if x.startswith('LA_FRONTIER'))
             capacity.append(cap)
     write_csv('batch_capacity.csv',capacity)
+    full_size=[]
+    for case,directory in [('bnn','batches'),('gemm','gemm_capacity')]:
+        base=here/'runs'/directory
+        for arm in ('alt_cuda','generic','GPU_M1','GPU_M2'):
+            path=base/'legacy_dense' if arm=='alt_cuda' else base/'40'/arm
+            rec=read(path/'receipt.json')
+            assert rec['exit']==0
+            if arm!='alt_cuda':assert rec['samples_equal'] and rec['map_equal']
+            points=[line.split(',') for line in (path/'memory.csv').read_text().splitlines() if line.count(',')==2]
+            used=[int(row[1]) for row in points]
+            assert max(used)==rec['max_used_mib']
+            full_size.append(dict(case=case,arm=arm,sample_period_ms=100,snapshot_count=len(points),
+                                  idle_mib=used[0],sampled_peak_mib=max(used),additional_mib=max(used)-used[0],
+                                  min_observed_free_mib=min(int(row[2]) for row in points)))
+    write_csv('full_size_memory.csv',full_size)
     totals=dict(formal_processes=len(raw),full_readbacks=sum(r['route_readback'] for r in raw),
                 paired_quality_failures=[r for r in paired if not r['qor_pass']],selection=s,
                 legacy_dense_peak=read(here/'runs/batches/legacy_dense/receipt.json'),

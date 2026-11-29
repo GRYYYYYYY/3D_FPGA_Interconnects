@@ -1,9 +1,56 @@
 from run_native import here,sha,sample_tail,b
 import json,os,subprocess,time
 from pathlib import Path
+def profile_legacy(case,base):
+    from run_native import run
+    # B=40 references below use the same dispatcher as the smaller batches.
+    baseline_dir=base/'legacy_dense'
+    baseline_dir.mkdir(parents=True,exist_ok=False)
+    with (baseline_dir/'memory.csv').open('w') as mem:
+        monitor=subprocess.Popen(['nvidia-smi','--query-gpu=timestamp,memory.used,memory.free','--format=csv,noheader,nounits','-lms','100'],stdout=mem)
+        try:
+            rc=run(case,'alt_cuda',0,'memory')
+        finally:
+            monitor.terminate();monitor.wait()
+    readings=[int(line.split(',')[1]) for line in (baseline_dir/'memory.csv').read_text().splitlines() if line.count(',')==2]
+    legacy=here/'runs/memory'/case/'0/alt_cuda'
+    expected=b/'qualification'/case/'0/alt_cpu/wire_map.bin'
+    assert rc==0 and sha(legacy/'wire_map.bin')==sha(expected)
+    (baseline_dir/'receipt.json').write_text(json.dumps(dict(exit=rc,max_used_mib=max(readings),baseline_mib=readings[0],sampling_period_ms=100)))
+
+def profile_frontier(case,base,size,arm):
+    reference=here/'runs/qual'/case/'0'/arm
+    frozen=json.loads((reference/'invocation.json').read_text())
+    out=base/str(size)/arm;out.mkdir(parents=True,exist_ok=False)
+    cmd=[s.replace(str(reference),str(out)) for s in frozen['command']]
+    cmd[0]=str(here/'build/profile/vpr')
+    for name in ('rr_graph.xml','fixed.place','packed.net'):
+        (out/name).symlink_to((reference/name).resolve(strict=True))
+    env=frozen['environment'].copy()
+    env.pop('LA_CHECK_MAPPING',None)
+    env.update(LA_SAMPLE_OUTPUT=str(out/'samples.bin'),LA_BATCH_SIZE=str(size),
+               LA_FRONTIER_LIBRARY=str(here/'build/gpu_profile.so'),VPR_LA_BACKEND=str(here/'build/batch.so'))
+    (out/'invocation.json').write_text(json.dumps(dict(command=cmd,environment=env),indent=2))
+    env=dict(os.environ,**env)
+    with (out/'process.log').open('w') as log,(out/'memory.csv').open('w') as mem:
+        monitor=subprocess.Popen(['nvidia-smi','--query-gpu=timestamp,memory.used,memory.free','--format=csv,noheader,nounits','-lms','100'],stdout=mem)
+        try:
+            start=time.monotonic_ns()
+            res=subprocess.run(cmd,cwd=out,env=env,stdout=log,stderr=subprocess.STDOUT)
+            elapsed=time.monotonic_ns()-start
+        finally:monitor.terminate();monitor.wait()
+    measured=[int(s.split(',')[1]) for s in (out/'memory.csv').read_text().splitlines() if s.count(',')==2]
+    ref=b/'qualification'/case/'0/alt_cpu'
+    lines=(out/'process.log').read_text().splitlines()
+    rec=dict(exit=res.returncode,process_ns=elapsed,sampling_period_ms=100,baseline_mib=measured[0],
+             max_used_mib=max(measured),map_equal=sha(out/'wire_map.bin')==sha(ref/'wire_map.bin'),
+             samples_equal=sha(out/'samples.bin')==sample_tail(ref/'capture.bin'),
+             metrics=[s for s in lines if s.startswith(('LA_FRONTIER','V3_COMPUTE_NS','LA_LIVE','LA_PREPARATION','LA_TARGETS','LA_DEVICE_PREP'))])
+    (out/'receipt.json').write_text(json.dumps(rec,indent=2)+'\n')
+    assert rec['exit']==0 and rec['map_equal'] and rec['samples_equal']
+
 def execute():
     from matrix import once
-    from run_native import run
     src=here.parents[1]/'accel/lookahead/gemm_bnn_native_completion/source'
     cmd=['nvcc','-std=c++17','-O3','-arch=sm_90','--ftz=false','--fmad=false',
          '--shared','-Xcompiler','-fPIC','-I'+str(src/'include'),str(src/'round6_1/dense_mapped.cu'),
@@ -31,51 +78,12 @@ def execute():
             subprocess.run([here/'build/backend_test',here/'build'/library],stdout=log,stderr=subprocess.STDOUT,check=True)
     for arm in ('DENSE_M1','DENSE_M2'):
         once('bnn',arm,0,'qual')
-    # B=40 references below use the same dispatcher as the smaller batches.
-    baseline_dir=here/'runs/batches/legacy_dense'
-    baseline_dir.mkdir(parents=True,exist_ok=False)
-    with (baseline_dir/'memory.csv').open('w') as mem:
-        monitor=subprocess.Popen(['nvidia-smi','--query-gpu=timestamp,memory.used,memory.free','--format=csv,noheader,nounits','-lms','100'],stdout=mem)
-        try:
-            rc=run('bnn','alt_cuda',0,'memory')
-        finally:
-            monitor.terminate();monitor.wait()
-    readings=[int(line.split(',')[1]) for line in (baseline_dir/'memory.csv').read_text().splitlines() if line.count(',')==2]
-    legacy=here/'runs/memory/bnn/0/alt_cuda'
-    expected=b/'qualification/bnn/0/alt_cpu/wire_map.bin'
-    assert rc==0 and sha(legacy/'wire_map.bin')==sha(expected)
-    (baseline_dir/'receipt.json').write_text(json.dumps(dict(exit=rc,max_used_mib=max(readings),baseline_mib=readings[0],sampling_period_ms=100)))
-    for size in (4,16,40):
-        for arm in ('generic','GPU_M2'):
-            reference=here/'runs/qual/bnn/0'/arm
-            frozen=json.loads((reference/'invocation.json').read_text())
-            out=here/'runs/batches'/str(size)/arm;out.mkdir(parents=True,exist_ok=False)
-            cmd=[s.replace(str(reference),str(out)) for s in frozen['command']]
-            cmd[0]=str(here/'build/profile/vpr')
-            for name in ('rr_graph.xml','fixed.place','packed.net'):
-                (out/name).symlink_to((reference/name).resolve(strict=True))
-            env=frozen['environment'].copy()
-            env.pop('LA_CHECK_MAPPING',None)
-            env.update(LA_SAMPLE_OUTPUT=str(out/'samples.bin'),LA_BATCH_SIZE=str(size),
-                       LA_FRONTIER_LIBRARY=str(here/'build/gpu_profile.so'),VPR_LA_BACKEND=str(here/'build/batch.so'))
-            (out/'invocation.json').write_text(json.dumps(dict(command=cmd,environment=env),indent=2))
-            env=dict(os.environ,**env)
-            with (out/'process.log').open('w') as log,(out/'memory.csv').open('w') as mem:
-                monitor=subprocess.Popen(['nvidia-smi','--query-gpu=timestamp,memory.used,memory.free','--format=csv,noheader,nounits','-lms','100'],stdout=mem)
-                try:
-                    start=time.monotonic_ns()
-                    res=subprocess.run(cmd,cwd=out,env=env,stdout=log,stderr=subprocess.STDOUT)
-                    elapsed=time.monotonic_ns()-start
-                finally:monitor.terminate();monitor.wait()
-            measured=[int(s.split(',')[1]) for s in (out/'memory.csv').read_text().splitlines() if s.count(',')==2]
-            ref=b/'qualification/bnn/0/alt_cpu'
-            lines=(out/'process.log').read_text().splitlines()
-            rec=dict(exit=res.returncode,process_ns=elapsed,sampling_period_ms=100,baseline_mib=measured[0],
-                     max_used_mib=max(measured),map_equal=sha(out/'wire_map.bin')==sha(ref/'wire_map.bin'),
-                     samples_equal=sha(out/'samples.bin')==sample_tail(ref/'capture.bin'),
-                     metrics=[s for s in lines if s.startswith(('LA_FRONTIER','V3_COMPUTE_NS','LA_LIVE','LA_PREPARATION','LA_TARGETS','LA_DEVICE_PREP'))])
-            (out/'receipt.json').write_text(json.dumps(rec,indent=2)+'\n')
-            assert rec['exit']==0 and rec['map_equal'] and rec['samples_equal']
+    for case in ('bnn','gemm'):
+        base=here/'runs'/('batches' if case=='bnn' else 'gemm_capacity')
+        profile_legacy(case,base)
+        for size in ((4,16,40) if case=='bnn' else (40,)):
+            for arm in (('generic','GPU_M1','GPU_M2') if size==40 else ('generic','GPU_M2')):
+                profile_frontier(case,base,size,arm)
     # Separate hardware-counter replay; lack of profiler permission is retained.
     import shutil
     profile=here/'runs/hardware_counters'

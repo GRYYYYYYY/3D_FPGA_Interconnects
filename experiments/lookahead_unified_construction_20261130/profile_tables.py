@@ -31,7 +31,7 @@ def parse(path):
 
 def make():
     rows=[]
-    for kind in ('formal','profile','batches'):
+    for kind in ('formal','profile','batches','gemm_capacity'):
         for p in sorted((here/'runs'/kind).rglob('process.log')):
             if not (p.parent/'receipt.json').exists() or p.parent.name=='readback':
                 continue
