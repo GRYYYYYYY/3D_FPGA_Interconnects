@@ -38,5 +38,6 @@ main=sum(3*(v['stock']+v[native[k]]+v['alt_cpu']+2*v['alt_cuda']) for k,v in est
 extra=3*sum(est[k]['alt_cuda']*2 for k in ('bnn','gemm'))
 save('BUDGET.json',dict(max_allocation_s=43200,max_h100=1,original_main_estimate_s=main,
     extra_ablation_estimate_s=extra,holdout_estimate_s=18*30,qualification_and_profiles_reserve_s=5400,
+    additional_strong_cpu_s=6*(est['gemm']['alt_cpu']+est['lstm']['alt_cpu']),capacity_and_dense_regression_estimate_s=700,
     basis='Original process means. GPU candidates provisionally cost as dense; holdout proxy 30 s/process. Independent readbacks assigned to CPU.',
     readback_mean_by_input_s=cpu,allocation_receipts=[]))

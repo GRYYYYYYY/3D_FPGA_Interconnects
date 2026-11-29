@@ -13,7 +13,38 @@ struct SmallGraph {
     std::vector<la::Job> job;
     std::vector<int> cell;
 };
+static void directed_cases() {
+    // Equal-key parents feed a zero-cost cycle; x is improved after expansion.
+    SmallGraph w;
+    w.h={la::MAGIC,7,8,1,3,2,1};
+    w.row={0,2,3,4,5,6,7,8};
+    w.edge={{1,0},{2,0},{3,0},{4,0},{6,0},{5,0},{3,0},{3,0}};
+    w.node={{0,0,1,-1},{0,1,1,-1},{0,2,1,-1},{0,0,1,-1},{0,0,1,-1},{0,0,1,-1},{1,0,1,-1}};
+    w.cost={{0,0},{1,4},{1,1}};
+    w.job={{0,0,0,0,0,0}};w.cell={-1,-1,-1,-1,-1,-1,0};
+    la61::ScratchT<std::map<uint32_t,std::vector<uint32_t>>> s(7);
+    std::vector<la::Cost> out(2);
+    auto result=la61::search<true>(w,0,1,20,s,out.data());
+    assert(!result.status && result.repeat_nodes && out[0].congestion==1 && std::isnan(out[1].delay));
+    auto oracle=unified::reference(w,0);
+    assert(!std::memcmp(out.data(),oracle.data(),16));
+    // An improvement moves x to an earlier pending bucket. Unreachable mapped
+    // IPIN 5 forces the obsolete directory entry to be drained.
+    w.h={la::MAGIC,6,5,1,4,2,1};
+    w.row={0,2,3,4,5,5,5};
+    w.edge={{1,0},{2,0},{4,0},{3,0},{4,0}};
+    w.cost={{0,0},{1.0625f,0},{1,0},{1.1875f,0}};
+    w.node={{0,0,1,-1},{0,1,1,-1},{0,2,1,-1},{0,0,1,-1},{1,3,1,-1},{1,0,1,-1}};
+    w.cell={-1,-1,-1,-1,0,1};
+    result=la61::search<true>(w,0,2,20,s,out.data());
+    assert(result.stale && result.migrations && result.recorded==1 && out[0].delay==2.1875f);
+    // A terminating SINK separates a valid IPIN from the source.
+    w.node[1].type=2;
+    result=la61::search<true>(w,0,2,20,s,out.data());
+    assert(result.processed==1 && result.recorded==0 && std::isnan(out[0].delay));
+}
 int main() {
+    directed_cases();
     std::mt19937 rng(20261130);
     float b=std::nextafter(1.f,2.f);
     assert(la61::less({1,100},{b,1}));

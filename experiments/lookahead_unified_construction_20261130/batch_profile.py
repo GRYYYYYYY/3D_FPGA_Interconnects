@@ -2,6 +2,33 @@ from run_native import here,sha,sample_tail,b
 import json,os,subprocess,time
 from pathlib import Path
 def execute():
+    from matrix import once
+    from run_native import run
+    src=here.parents[1]/'accel/lookahead/gemm_bnn_native_completion/source'
+    cmd=['nvcc','-std=c++17','-O3','-arch=sm_90','--ftz=false','--fmad=false',
+         '--shared','-Xcompiler','-fPIC','-I'+str(src/'include'),str(src/'round6_1/dense_mapped.cu'),
+         '-o',str(here/'build/dense_mapped.so')]
+    directory=here/'runs/dense_mapped_build';directory.mkdir(exist_ok=False)
+    with (directory/'compile.log').open('w') as f:
+        status=subprocess.run(cmd,stdout=f,stderr=subprocess.STDOUT)
+    (directory/'receipt.json').write_text(json.dumps(dict(command=cmd,exit=status.returncode)))
+    if not status.returncode:
+        for arm in ('DENSE_M1','DENSE_M2'):
+            once('bnn',arm,0,'qual')
+    # B=40 references below use the same dispatcher as the smaller batches.
+    baseline_dir=here/'runs/batches/legacy_dense'
+    baseline_dir.mkdir(parents=True,exist_ok=False)
+    with (baseline_dir/'memory.csv').open('w') as mem:
+        monitor=subprocess.Popen(['nvidia-smi','--query-gpu=timestamp,memory.used,memory.free','--format=csv,noheader,nounits','-lms','100'],stdout=mem)
+        try:
+            rc=run('bnn','alt_cuda',0,'memory')
+        finally:
+            monitor.terminate();monitor.wait()
+    readings=[int(line.split(',')[1]) for line in (baseline_dir/'memory.csv').read_text().splitlines() if line.count(',')==2]
+    legacy=here/'runs/memory/bnn/0/alt_cuda'
+    expected=b/'qualification/bnn/0/alt_cpu/wire_map.bin'
+    assert rc==0 and sha(legacy/'wire_map.bin')==sha(expected)
+    (baseline_dir/'receipt.json').write_text(json.dumps(dict(exit=rc,max_used_mib=max(readings),baseline_mib=readings[0],sampling_period_ms=100)))
     for size in (4,16,40):
         for arm in ('generic','GPU_M2'):
             reference=here/'runs/qual/bnn/0'/arm

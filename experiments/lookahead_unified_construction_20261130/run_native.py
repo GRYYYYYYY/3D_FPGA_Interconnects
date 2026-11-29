@@ -18,7 +18,7 @@ def sample_tail(path):
         return hashlib.sha256(f.read()).hexdigest()
 def run(case,arm,rep,phase):
     hold=case.startswith('density')
-    backend={'M1':'cpu','M2':'cpu','GPU_M1':'gpu','GPU_M2':'gpu','generic':'gpu'}
+    backend={'M1':'cpu','M2':'cpu','GPU_M1':'gpu','GPU_M2':'gpu','generic':'gpu','DENSE_M1':'dense_mapped','DENSE_M2':'dense_mapped'}
     basearm=arm if arm in ('stock','pipeline','flat','group','alt_cuda') else 'alt_cpu'
     allocation=c if case=='lstm' else b
     template=allocation/'formal'/('bnn' if hold else case)/'0'/basearm/'invocation.json'
@@ -43,6 +43,9 @@ def run(case,arm,rep,phase):
         if phase=='qual':
             env['LA_SAMPLE_OUTPUT']=str(out/'samples.bin')
             if arm!='generic': env['LA_CHECK_MAPPING']='1'
+    if arm=='alt_cuda' and hold and phase=='qual':
+        env['R61_CAPTURE']=str(out/'capture')
+        env['R61_VERIFY_CPU']='1'
     if arm=='ref' and hold: env['R61_CAPTURE']=str(out/'capture')
     (out/'invocation.json').write_text(json.dumps(dict(command=cmd,environment=env,host=socket.gethostname(),affinity=sorted(os.sched_getaffinity(0)),gpu=os.environ.get("CUDA_VISIBLE_DEVICES")),indent=2))
     env=dict(os.environ,**env)
@@ -74,7 +77,9 @@ def run(case,arm,rep,phase):
     if (out/'samples.bin').exists(): record['samples']=sha(out/'samples.bin')
     lines=(out/'process.log').read_text(errors='replace').splitlines()
     record['metrics']=[line for line in lines if any(x in line for x in ('LA_LIVE','LA_MAPPING','V3_COMPUTE_NS','LA_FRONTIER','Final critical path','Total wirelength','Successfully routed','Completed routing consistency','overused RR nodes'))][-18:]
-    if phase=='qual' and arm in backend:
+    if arm=='alt_cuda' and phase=='qual' and (out/'capture.bin').exists():
+        record['samples']=sample_tail(out/'capture.bin')
+    if phase=='qual' and (arm in backend or (arm=='alt_cuda' and hold)):
         ref=(here/'runs/qual'/case/'0/ref' if hold else b/'qualification'/case/'0/alt_cpu')
         record['map_equal']=record.get('map')==sha(ref/'wire_map.bin')
         record['samples_equal']=record.get('samples')==sample_tail(ref/'capture.bin')

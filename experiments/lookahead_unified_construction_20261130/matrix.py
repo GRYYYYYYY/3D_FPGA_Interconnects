@@ -32,11 +32,11 @@ def execute(case,repeat):
     else:
         selected=read(here/'selection.json')
         arms=['stock','alt_cuda','generic',selected['mapped']]
-        if case in native:arms[1:1]=[native[case],selected['rule_cpu']]
+        if case in native:arms[1:1]=[native[case],selected['rule_cpu'],'alt_cpu','M1','M2']
         if case=='gemm':arms+=['GPU_M1','GPU_M2']
         arms=list(dict.fromkeys(arms))
     for arm in arms:
-        if arm in ('generic','GPU_M1','GPU_M2','M1','M2'):once(case,arm,0,'qual')
+        if arm in ('generic','GPU_M1','GPU_M2','M1','M2') or (case.startswith('density') and arm=='alt_cuda'):once(case,arm,0,'qual')
     r=int(repeat)
     for arm in arms[r:]+arms[:r]:once(case,arm,r,'formal')
     if case=='bnn' and r==2:
