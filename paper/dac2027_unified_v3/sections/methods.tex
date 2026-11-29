@@ -1,126 +1,65 @@
-\section{Two Parallelization Regimes for Lookahead Construction}
-\input{sections/contracts_figure}
-Figure~\ref{fig:framework} follows one list of starts to the wire table. Choosing STRICT fixes the native sample engine. Choosing ALT fixes a different representative rule on either backend.
-\subsection{C1: Private Samples and Ordered Consumption}
-In Algorithm~\ref{alg:c1}, token $a$ identifies the group, ordinal, source and cell map. Worker $p$ resets the queue, visited costs and expanded bits in its private $S_p$, then floods the shared graph with native geometry, edge eligibility and arithmetic.
+\section{Source-Indexed Pair-Wave Construction}
+\subsection{The logical wave}
+For sample $a$, let $L[v]$ be its committed delay and congestion pair, $P[v]$ its pending key or $\bot$, and $H$ the vertices expanded since its current bucket opened. $R_a$ is initially missing. Its target count $T_a$ is the cardinality of the image of its valid pin mapping. Unreachable cells in that image still count toward the target. Queue exhaustion therefore remains a possible termination condition even when a sample has mapped pins. All state except the read-only graph, indexed costs and geometric descriptions is private to the sample.
 
 \begin{algorithm}[t]\footnotesize
-\caption{Bounded STRICT sample pipeline (C1)}\label{alg:c1}
-\Input{Graph $G$, ordered starts $(s_{g,j})$, cell maps $\phi_a$, parallelism $P$}
-\Output{Sampled wire table $F$}
-$\mathcal J\gets\langle(g,j,s_{g,j},\phi_a)\rangle_{(g,j)\text{ in native order}}$\;
-$K\gets\min(|\mathcal J|,\max(1,2P)),\quad A_g[\cdot]\gets\bot\quad(\forall g)$\;
-\Stage{\textsc{Issue}$()$}{
-  \Return $\operatorname{NextIndex}(\mathcal J)$\;
-}
-\Stage{\textsc{Search}$(a)$}{
-  $S_p\gets\operatorname{Reset}(S_p)$\;
-  $R_a\gets\operatorname{NativeFlood}(G,s_a,\phi_a,S_p)$\;
-  \Return $(a,R_a)$\;
-}
-\Stage{\textsc{Merge}$(a,R_a)$}{
-  $A_{g(a)}[u]\gets A_{g(a)}[u]\oplus R_a[u]\quad(\forall u)$\;
-}
-$\operatorname{Pipeline}_K(\textsc{Issue},\textsc{Search},\textsc{Merge})$\;
-\Return $\mathcal I(\mathcal C(\{A_g\}))$\;
-\end{algorithm}
-
-A token remains live during search and while its result waits. Pipeline releases it after ordered consumption (Fig.~\ref{fig:strict_semantics}). Flat retains all $J$ results until reduction. Group joins after each group.
-
-\begin{figure}[t]
-\centering
-{\footnotesize\input{figures/strict_example}}
-\caption{Two starts record separate cells for the same pin (top). In a separate single-cell example (bottom), native order retains $(5,9)$ on the delay tie. Ordered consumption releases the sample token, while group tables survive through the join for native writes and fills.}\label{fig:strict_semantics}
-\end{figure}
-
-\begin{proposition}\label{prop:strict}
-Assume native sample selection, contexts, visitation, arithmetic, occupancy, commit and interpolation. For finite occupied delays, private floods and original-order strict-delay reduction reproduce the native wire table.
-\end{proposition}
-\noindent\textbf{\emph{Proof.}} With native heap ties, each private flood produces the same per-cell representative as its native execution. For an occupied cell, ordered reduction selects the least delay and retains its earliest sample on equal delay:
-\begin{equation}
- a^*(g,u)=\arg\min_{a:g(a)=g,\ R_a[u]\ne\bot}(R_a[u].d,a).
-\end{equation}
-Native missing-state tests and insertion preserve occupancy and the associated congestion. Identical group writes and interpolation therefore produce the same wire table. $\square$
-
-Changes to heap ties, exceptional-value handling or recording geometry violate the premises. The proof covers wire maps. ALT changes the sample engine and requires separate qualification.
-
-\subsection{C1 Work, Width and Storage}
-Let $t_a$ include sample reset, traversal and recording, and $W_g=\sum_{a:g(a)=g}t_a$. Ignoring launch, merge and interference, ideal search schedules obey
-\begin{align}
- T_{\rm group}&\geq\sum_g\max\{W_g/P,\max_{a:g(a)=g}t_a\},\\
- T_{\rm global}&\geq\max\{\textstyle\sum_a t_a/P,\max_a t_a\}.
-\end{align}
-A slow early sample can stall consumption. With private workspace $S(N)$ including the queue, Pipeline needs $O(P S(N)+KC+|\mathcal G|C+J)$ storage beyond the shared graph. Flat replaces $KC$ with $JC$. Dense reduction visits $O(JC)$ cells, in addition to enumeration, writes and interpolation. Flood work depends on queue traffic, termination and reset.
-
-\subsection{C2: Whole-Pair FP32 Waves}
-Native priority extraction advances one path at a time. To let multiple edges propose updates together, ALT orders node labels $a,b$ by their complete FP32 pairs:
-\begin{equation}
- a\prec b\ \Longleftrightarrow\ a_d<b_d\ \lor\ (a_d=b_d\land a_q<b_q).
-\end{equation}
-Both coordinates come from one predecessor label plus the destination cost. At an equal delay, native insertion retains its existing representative. ALT can replace it with a lower-congestion pair. ALT initializes the source to $(0,0)$, other labels to an infinity sentinel and output cells to missing.
-
-The scheduling key $B(d)=\mathrm{bits}_{32}(d)\gg h$ uses exact delay bits at shift $h=0$. Shift 20, used for native ALT timing, groups delays without quantizing stored labels. Costs and candidates must be positive normal FP32 or positive zero. Admission checks inter-cluster non-SINK node costs, and expansion checks each accumulated pair. Infinity marks unreached nodes internally. ALT CPU uses round-to-nearest with contraction and fast math disabled. ALT GPU uses explicit round-to-nearest CUDA addition.
-
-\begin{figure}[t]
-\centering
-{\footnotesize\input{figures/alt_example}}
-\caption{ALT with shift 20. Two proposals reach $v$ with delay 4.25. Whole-pair comparison selects $(4.25,1.5)$ from the wave snapshot. The next wave reaches IPIN $t$ with $(4.375,1.75)$ in the same bucket. The sample records that pair when the bucket closes.}\label{fig:alt_semantics}
-\end{figure}
-Figure~\ref{fig:alt_semantics} follows one equal-delay tie through commit and same-bucket propagation to a target cell.
-
-In Algorithm~\ref{alg:c2}, $T_a$ is the set of mapped targets. $\operatorname{Pop}$ removes bucket $b$ from directory $\mathcal D$. Only nodes with current key $\pi[u]=b$ are active. $\operatorname{Publish}$ schedules new keys and suppresses duplicates. ALT CPU filters stale entries. ALT GPU overwrites the pending key.
-
-\begin{algorithm}[t]\footnotesize
-\caption{Whole-pair FP32 waves (C2)}\label{alg:c2}
-\Input{$G$, source $s_a$, cell map $\phi_a$, targets $T_a$, key $B$}
-\Output{Sample map $R_a$}
-$R_a[\cdot]\gets\bot,\quad L[\cdot]\gets(+\infty,+\infty)$\;
-\lIf{$T_a=\varnothing$}{\Return $R_a$}
-$\pi[\cdot]\gets\bot,\quad\mathcal D,\mathcal H\gets\varnothing,\quad L[s_a]\gets(0,0)$\;
-$\operatorname{Publish}(\mathcal D,\pi,s_a,0)$\;
-\While{$\mathcal D\ne\varnothing$}{
-  $b\gets\min\operatorname{keys}(\mathcal D),\quad X\gets\operatorname{Pop}(\mathcal D,b)$\;
-  $U\gets\{u\in X:\pi[u]=b\},\quad \mathcal H\gets\mathcal H\cup U$\;
-  $\pi[U]\gets\bot,\quad L^0\gets L,\quad Q\gets L^0$\;
-  \ForEach{$u\in U,\;v\in\Gamma(u)$}{
-    $z\gets\operatorname{RN}_{32}(L^0[u]+w(v))$\;
-    $Q[v]\gets\min_{\prec}(Q[v],z)$\;
+\caption{One source under fixed FP32 waves}\label{alg:wave}
+\Input{Ordered adjacency rows, indexed costs, mapping $\phi_a$, target count $T_a$}
+Set $L[s_a]=(0,0)$, $P[s_a]=0$, other labels infinite, other keys absent, $H=\emptyset$\;
+\While{$P$ has a key and fewer than $T_a$ cells are recorded}{
+ $b\gets\min P$, $A\gets\{u:P[u]=b\}$, clear $P[A]$, $H\gets H\cup A$\;
+ Initialize proposals $Q$ logically to $L$\;
+ \ForEach{$u\in A$}{
+  Scan the original adjacency prefix of $u$\;
+  \ForEach{eligible destination $v$ in that prefix}{
+   $Q[v]\gets\min_{\rm lex}(Q[v],\mathrm{RN}_{32}(L[u]+w(v)))$\;
   }
-  \ForEach{$v$ with $Q[v]\prec L^0[v]$}{
-    $L[v]\gets Q[v]$\;
-    $\operatorname{Publish}(\mathcal D,\pi,v,B(L[v].d))$\;
-  }
-  \If{$b\ne\min\operatorname{keys}(\mathcal D)$}{
-    \ForEach{$v\in\mathcal H$ with $c=\phi_a(v)\ne\bot$}{
-      $R_a[c]\gets\min_{\prec}^{\bot}(R_a[c],L[v])$\;
-    }
-    $\mathcal H\gets\varnothing$\;
-    \lIf{$\operatorname{dom}(R_a)=T_a$}{\Return $R_a$}
-  }
+ }
+ \ForEach{$v$ with $Q[v]<_{\rm lex}L[v]$}{
+  $L[v]\gets Q[v]$, $P[v]\gets\mathrm{bits}_{32}(L_d[v])\gg20$\;
+ }
+ \If{no pending key equals $b$}{
+  For each mapped IPIN $u\in H$, record $L[u]$ by whole-pair minimum in $R_a[\phi_a(u)]$ and count first writes\;
+  $H\gets\emptyset$\;
+ }
 }
 \Return $R_a$\;
 \end{algorithm}
 
-$\Gamma(u)$ lists eligible neighbors in native order with the SINK stopping rule. $\operatorname{RN}_{32}$ rounds each coordinate. All proposals read committed $L^0$ and compete as whole pairs. CPU initializes proposals on first touch, while GPU carries forward proposals equal to committed labels.
+The eligibility test skips incompatible segment kinds and destinations outside the inter-cluster graph. The first otherwise eligible SINK terminates its row. A change to a parent takes effect in the next wave. Reopening a vertex in the same bucket adds work even if it already belongs to $H$. Confirming pins when the bucket closes lets all such changes affect the representative. The native outer loop consumes sample outputs in their original group and ordinal order.
 
-Clearing $\pi[U]$ lets improved nodes reopen the same bucket. $\mathcal H$ collects expanded nodes until closure ($\min\varnothing=+\infty$). For each mapped IPIN, $\min_{\prec}^{\bot}$ fills a missing cell or keeps the smaller pair. Exhaustion leaves unreachable cells missing. Invalid numerics or guard failures abort without partial output. FP32 rounding can collapse delays and change the surviving congestion cost.
+The key uses the high bits of the delay's FP32 encoding. Admitted scalar costs and sums are positive finite normal numbers or positive zero. Addition rounds each component separately to nearest, ties to even. Positive infinity initializes an internal missing label. On admitted pairs an unsigned 64-bit key formed by concatenating delay bits above congestion bits has the required lexicographic order.
 
-\subsection{CPU/GPU Mapping and Costs}
-ALT CPU takes the full native job list. An OpenMP dynamic loop distributes samples across workers, each with private scratch arrays and a sparse ordered map of pending buckets. ALT GPU allocates all $J$ samples together. Grid dimension $y$ selects a sample, while $x$ and 256-thread blocks select nodes. Each active node thread scans its own adjacency.
+\begin{proposition}
+Given equal initial states, eligible prefixes, costs and cell mappings, implementations of Algorithm~\ref{alg:wave} agree on wave state and output whenever both complete within their resource limits.
+\end{proposition}
+Every candidate reads the same committed parent under the induction hypothesis. Whole-pair minimum on the admitted domain is independent of the order of simultaneous proposals. The barrier gives identical changed labels, pending keys and expanded sets, hence the same closing event, recorded cells and next wave. Stale physical queue entries with no pending member contribute no candidates. Native ordered reduction then receives identical per-sample arrays.
 
-For admitted nonnegative floats the unsigned key
-\begin{equation}
- \kappa(d,q)=(\mathrm{uint64}(\mathrm{bits}_{32}(d))\ll32)
-          \mathbin{|}\mathrm{bits}_{32}(q)
-\end{equation}
-orders complete pairs. A 64-bit atomic minimum selects one candidate per destination. Separate kernels expand, commit improvements and scan pending keys, confirm IPIN pairs at closure, then advance each sample. Each block reduces its next-key minimum before an atomic update. The host reads a completion count each round and synchronizes before unpacking the final batch. A GPU batch round may advance different sample-local buckets. A bucket can require several waves.
+This result concerns the specified execution rule. For example, $(1,100)$ precedes $(1+2^{-23},1)$, yet adding $(4,1)$ gives $(5,101)$ and $(5,2)$ after rounding. Path extension can reverse the original order. A global shortest-path theorem requires additional assumptions about the path algebra.
 
-Let $A_{a,k}$ be active nodes, $E_{a,k}$ actually inspected adjacency entries (including rejected edges), $U_{a,k}$ touched destinations and $D_{a,k}$ directory operations in wave $k$. CPU work includes initialization $O(J(N+C))$, $\sum_{a,k}(|A_{a,k}|+|E_{a,k}|+|U_{a,k}|)$, stale-entry filtering, closed-set recording and ordered-directory costs $O(\sum_{a,k}D_{a,k}\log(1+B_{a,k}))$, where $B_{a,k}$ is the number of live directory buckets. Repeated waves can inspect an edge many times. GPU work additionally includes dense scans over allocated $JN$ slots each batch round and closure output scans; for $W$ rounds a useful accounting is
-\begin{equation}
- O\!\left(J(N+C)+WJN+\sum_{a,k}|E_{a,k}|+\sum_a H_a C\right),
-\end{equation}
-where $H_a$ counts closure occupancy scans. Contention, launches and host waits also affect elapsed time.
+\subsection{Factoring the output mapping}
+Let $I$ be the number of IPINs. We number them once in RR-node order. A shared array maps node identifiers to pin ordinals and assigns an invalid ordinal to other nodes. The explicit compact representation stores one native cell index per sample and pin. The geometric representation saves each pin's raw coordinates, layer and native side-adjusted coordinates, plus each source's channel axis, direction and bounds. Grid width and height define both edge corrections and the output stride.
 
-For the GPU representation, arrays require $25JN+8JC$ bytes for labels/proposals, pending, closed flags, mapping and output, plus $8(N+1)+16N+8M$ for CSR/nodes/edges and cost/job metadata. Admission estimates the complete allocation and requires it to fit within 80\% of free device memory; allocation/API errors remain failures. Native ABI shape checks and finite wave/time guards further bound execution. GEMM admitted all 40 samples.
+\begin{algorithm}[t]\footnotesize
+\caption{Prepare and consume the source-indexed representation}\label{alg:mapping}
+Enumerate IPINs and build their shared ordinal map\;
+\ForEach{native sample $a$, retaining its group and ordinal}{
+ Save source descriptor for geometric mode\;
+ \ForEach{IPIN $p$}{
+   Obtain $c=\phi_a(p)$ and mark its distinct valid cell in a bitmap\;
+   Save $c$ in explicit mode\;
+ }
+ Save bitmap cardinality as $T_a$ and reset the bitmap\;
+}
+Run independent pair-wave searches. At confirmation use the stored cell or evaluate the geometry of the source and pin\;
+Consume $R_a$ in native order and complete native finalization\;
+\end{algorithm}
 
-The host exports indexed costs and source-relative geometry. After backend-specific preparation and execution, returned maps enter native-order reduction and the prescribed writes and fills.
+Both modes apply the native quadrant test from the directed source endpoint. For a planar source, project the target onto the wire axis and its perpendicular. An orthogonal turn changes the required along-wire distance. Motion opposite the directed wire requires an additional segment except at the original perimeter exception. CHANY exchanges axes. CHANZ uses the native adjusted pin position relative to the source's planar coordinates. The flattening order is target layer, absolute horizontal displacement and absolute vertical displacement. Thus replacing an explicit lookup with this computation preserves both invalid cells and aliases whenever these descriptors agree with the native coordinates. Distinct targets require a per-source pass over all pins in either mode.
+
+The mapping arrays take $4JN$ bytes for the dense version and $4JI$ bytes for compact entries plus the shared index and pin enumeration. Geometric descriptors require $O(J+I)$ storage in addition to the shared $O(N)$ ordinal map. Each version retains the $O(N+M)$ graph and $O(JC)$ sample output. Concurrent GPU searches also need $O(JN)$ mutable state. A compact mapping alone changes neither that bound nor the set of searched paths.
+
+\subsection{CPU and GPU implementations}
+Eight CPU workers take complete samples from a dynamic schedule. Each worker reuses private label, pending and proposal storage and keeps a directory of nonempty keys. A first touch seeds a proposal from the committed label. The GPU keeps the graph resident through the sample batch and compares packed proposals atomically. Its dense implementation scans all sample-node slots at several barriers. Its frontier implementation visits a unique list of pending vertices, carrying later-key survivors into the next list. On first strict proposal improvement a destination enters a touched list. A commit kernel visits only those destinations. It appends newly pending vertices and updates surviving keys. A third list retains distinct expanded vertices through bucket closure. All three lists are bounded by $N$ entries per active sample. Kernel boundaries provide the snapshot and closing barriers. Scanning pending survivors, clearing state, transferring the graph and instantiating lists all contribute to cold construction.
+
+STRICT supplies a native-preserving CPU comparator. Private floods reproduce the native heap visits, arithmetic and per-cell representatives under the native tie rules. Consuming their results in original order keeps the earliest minimum-delay pair on ties. With identical finalization this condition preserves the native wire table. Group, Flat and Pipeline vary when the next sample starts and how many unconsumed results coexist.
