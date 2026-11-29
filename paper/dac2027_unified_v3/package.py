@@ -12,8 +12,14 @@ def run(args,cwd):
     return subprocess.check_output(args,cwd=cwd,text=True,stderr=subprocess.STDOUT)
 def sha(p): return hashlib.sha256(p.read_bytes()).hexdigest()
 files=[here/p for p in ['main.tex','references.bib','IEEEtran.cls','IEEEtran.bst','algorithm2e.sty','ifoddpage.sty','relsize.sty']]
-for directory in ('sections','tables','figures'):
-    files+=sorted((here/directory).glob('*.tex'))
+pending=[here/'main.tex']
+while pending:
+    parent=pending.pop()
+    for name in re.findall(r'\\(?:input|tableinput)\{([^{}]+)\}',parent.read_text()):
+        child=here/(name if name.endswith('.tex') else name+'.tex')
+        if child not in files:
+            files.append(child)
+            pending.append(child)
 for path in files:
     assert not any(s in path.read_text(errors='replace') for s in ['/inspire/','guoruiyuan','GRYYYYYYY']),path
 args=['latexmk','-g','-pdf','-interaction=nonstopmode','-halt-on-error','main.tex']

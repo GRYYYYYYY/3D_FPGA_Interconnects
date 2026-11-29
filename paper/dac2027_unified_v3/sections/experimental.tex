@@ -1,30 +1,26 @@
-\section{Experimental Methodology}
-\subsection{Workloads and Unified Experimental Setup}
-GEMM (seed 1, width 100), BNN (seed 1, width 120) and LSTM (seed 2, width 120) use their original architectures, BLIFs, packed netlists, placements, complete RR XML and all 40 samples. Each run used an Intel Xeon Platinum 8462Y+, an NVIDIA H100 80GB, a ten-CPU quota and 200 GiB of memory. Host code used physical cores 0--7 and memory on NUMA node 0. CPU governors used performance mode. GPU clocks were adaptive with a 700 W power limit. At VTR revision \texttt{0b912334fdd8}~\cite{lockedvtr}, every formal command selected map lookahead, the parallel netlist router and eight VPR workers. Native logs confirm the parallel router across arms.
-\begin{table}[t]\centering\caption{Original routing-resource graphs. Local edges lie within one layer. Spanning edges touch resources whose combined extent covers both layers. Each graph has two layers and 40 samples.}\label{tab:rr}
+\section{Experimental Method}
+\subsection{Inputs and resource controls}
+The original GEMM (seed 1, width 100), BNN (seed 1, width 120) and LSTM (seed 2, width 120) use the full architecture XML, packed netlist, placement and routing graph. All 40 sampled wires of each input contribute to native finalization. BNN supplies the development measurements. Each original circuit was available during earlier development.
+
+Two architecture holdouts vary the density of vertical channels on the same convolution circuit. They use three or twelve vertical channels in the scatter/gather location specification, width 120, placement seed 1 and utilization 0.6. We regenerated the graph and placement for each architecture. The pinned builder rejected a third-layer variant because its index and RR-node layer disagreed on a CHANZ spanning layers 1 and 2. Results on the two accepted variants therefore cover vertical density on two layers.
+
+\begin{table}[t]\centering\caption{Original native graphs. A spanning edge touches resources whose combined extent includes both layers.}\label{tab:rr}
 \begin{tabular}{@{}lrrr@{}}\toprule
 Resource count & GEMM & BNN & LSTM\\\midrule
 Nodes & 9,595,752 & 4,102,608 & 4,166,724\\
 Edges & 84,213,916 & 39,480,616 & 40,142,314\\
-Local edges & 72,453,916 & 34,749,352 & 35,325,418\\
 Spanning edges & 11,760,000 & 4,731,264 & 4,816,896\\
 CHANZ nodes & 185,856 & 75,264 & 76,614\\
 \bottomrule\end{tabular}
 \end{table}
-\subsection{Timing Metrics and Measurement Protocol}
-\constructiontime{} measures the complete \texttt{MapLookahead::compute} call with a monotonic timer. It includes any required graph conversion, preparation, service, output handoff, group merge, interpolation, source/OPIN processing and derived minima. \processtime{} runs from native process launch to exit. It includes RR XML loading, initialization, construction, timing-driven routing, checking, STA and serialization. Packing, placement, RR graph generation, input preparation and independent route readback fall outside this interval. The same full invocation supplies both observations in nanoseconds. Internal timers cross-check stage boundaries. \batchservice{} times the prepared BNN40 batch separately (Table~\ref{tab:waves}).
+The comparison uses H100 80 GB GPUs and Xeon Platinum 8462Y+ workers with a ten-CPU quota and 200 GiB of memory. We bind eight distinct cores and memory on NUMA node 0. Every formal arm runs eight VPR workers and the same downstream parallel router. Each observation is a fresh native process with pre-read inputs. Arm order rotates over three repeats. CPU representation alternatives use the same dynamic eight-context sample schedule.
 
-We rotated arm order and ran three fresh processes per arm, one at a time, with fixed affinity and GPU selection. The harness pre-read all inputs before each launch. Each process built a fresh map with capture, profiling and online CPU reference checks disabled. For both speedup metrics we compute $t_{i,r}/t_{j,r}$ within workload, allocation and repeat $r$. We report the mean and sample SD of three times or three paired ratios. Repeats measure process variation at one seed.
-\subsection{Correctness and QoR Qualification}
-Qualification compares Stock and STRICT wire-map bytes and checks complete ALT CPU and ALT GPU sample outputs before ordered consumption. ALT can change congestion representatives. For each routed candidate we preserve the original route digest and use independent native readback, FULL checking and STA. Passing requires zero overused nodes and both critical path delay (CPD) and wirelength (WL) at most 105\% of the corresponding Stock values. We use the same threshold for all workloads. A formal route uses the Stock reference from the same repeat. A qualification route uses Stock from the same qualification cohort when available.
-\subsection{Experimental Configurations}
-\begin{table}[t]\centering
-\caption{Group and Flat record \constructiontime{}. Each other configuration records both \constructiontime{} and \processtime{}.}\label{tab:configs}
-\begin{tabular}{ll}\toprule Choice & Sample or search schedule\\\midrule
-M0 Stock & Native baseline\\
-M1 Group & Join after each group\\
-M2 Flat & Retain every sample until merge\\
-M3 Pipeline & Bounded ordered STRICT tokens\\
-M4 ALT CPU & Whole-pair waves on CPU\\
-M5 ALT GPU & Whole-pair waves on GPU\\\bottomrule\end{tabular}\end{table}
-Table~\ref{tab:configs} separates the scheduling controls (M1--M3), same-rule backends (M4--M5) and integrated comparison (M0, M3, M5). Group to Flat exposes cross-group jobs. Flat to Pipeline bounds their live results. Shift 0 versus 20 varies ALT wave granularity. There are 36 full-process invocations and 18 construction controls. C1 reuses M3 construction from its full runs. All 54 emit routes.
+\subsection{Comparators and timing}
+Stock runs the pinned VPR map builder. Among native-preserving Group, Flat and Pipeline controls, the prior matched mean construction times select Pipeline for BNN and GEMM and Flat for LSTM. The fixed-rule comparisons retain the original CPU and dense GPU algorithms. The generic GPU frontier uses the original dense cell map. Its compact and geometric variants retain its frontier, commit and closure kernels. The strongest qualified generic control for each input supplies a conservative comparison bound. A choice frozen on BNN can also be deployed without timing a holdout first.
+
+\constructiontime{} starts at entry to \texttt{MapLookahead::compute} and ends after native wire-map filling, SOURCE/OPIN processing and derived minima. It includes source enumeration, graph conversion, mapping, target counting, allocation, transfer, search and output recovery. \processtime{} measures native process launch through successful exit, including RR XML loading, routing, checking, timing analysis and serialization. Input generation, pack/place and independent route readback are outside this interval. A valid cached lookahead can bypass a rebuild entirely.
+
+\subsection{Correctness and statistics}
+Qualification compares every sample output pair, including missing cells, and the serialized native map against fixed-rule CPU results. The geometric check evaluates the original VPR function on all sample--node pairs. Functional tests compare committed labels, pending keys, the expanded set and recorded output at every logical wave on small graphs. Formal timing disables sample capture, mapping audits and online reference search.
+
+Independent native readback checks the saved routes with FULL legality and static timing analysis. A candidate requires zero overused nodes and both critical path delay and wirelength within $+5\%$ of Stock for the matched repeat. We report mean time and sample standard deviation across independent processes. Speedups divide matched observations before averaging. The maximum further process speedup attainable solely by accelerating construction is $P/(P-T)$ for measured process time $P$ and construction time $T$.

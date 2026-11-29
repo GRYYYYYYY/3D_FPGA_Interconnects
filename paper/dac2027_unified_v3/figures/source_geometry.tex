@@ -1,0 +1,19 @@
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=0.63cm,y=0.58cm,>=Stealth,font=\footnotesize]
+\draw[step=1,gray!20,very thin] (0,0) grid (7,4);
+\draw[very thick,->,blue!65!black] (1,1)--(3,1) node[midway,below] {$a$};
+\draw[very thick,->,orange!80!black] (3,2)--(5,2) node[midway,below] {$b$};
+\fill (6,3) circle (2.3pt) node[right] {IPIN $p$};
+\draw[dashed,blue!65!black] (3,1)--(6,1)--(6,3);
+\draw[dashed,orange!80!black] (5,2)--(6,2)--(6,3);
+\end{tikzpicture}
+
+\smallskip
+{\footnotesize\begin{tabular}{@{}lll@{}}\toprule
+Wire & Pin & Cell key $(\ell_t,\Delta x,\Delta y)$\\\midrule
+$a$: INC $[1,3]$ & $p=(6,3,\ell_t)$ & $(\ell_t,2,2)$\\
+$b$: INC $[3,5]$ & same pin & $(\ell_t,1,0)$\\\bottomrule
+\end{tabular}}
+\caption{Two directed wires and one input pin. An orthogonal turn for $a$ reduces the along-wire distance by one segment. The pin is adjacent to the channel of $b$. A shared description of the pin suffices; each source still contributes to its own cell.}\label{fig:source_geometry}
+\end{figure}
