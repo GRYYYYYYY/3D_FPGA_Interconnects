@@ -81,7 +81,11 @@ The hardware-counter receipt is retained under hardware_counters in raw_records.
 
 The protected original paper, main and experimental branches are identified in PROTECTED_REFS.json. The original frozen PDF and anonymous source archive match their Git blobs. Production ABI, source, binary, dynamic library and invocation bindings are recorded in SOURCE_BINDING.json, CANDIDATE_BINDING.json, DIAGNOSTIC_BINDING.json and MATCHED_INPUT_BINDING.json. The initial compute worker recorded the H100 driver, CUDA toolchain, power limit and observed clock. The experiments used the platform clock policy. The 102 successful comparisons use one worker per repeat. Per-process times, paired ratios, standard deviations, all quality records, H2D bytes, sampled occupancy, and raw native logs accompany the implementation. Large input graphs, routes, captures and cores remain at their bound shared-storage paths.
 
-- software_research_status: completed bounded implementation, qualification, matched GPU/CPU comparisons, two architecture holdouts, H1–H4 decisions and resource release
-- paper_status: complete experimental evidence exported for final manuscript and anonymous package verification
-- fpga_status: original user pause maintained. No FPGA process, budget, lock or recovery entry was operated.
-- whole_task_complete: false (final paper and remote release verification pending)
+The quantitative software snapshot is `1bcd4babc2d1c3f9a6e7f9cf309728f1a4df7907`. The independent paper release is `bdabc4608e1d8684143f748b4d5238b8eed947d1`. Both snapshots were pushed and their full identifiers were verified against origin. The manuscript freeze manifest points back to this evidence snapshot. [Paper and anonymous sources](https://github.com/GRYYYYYYY/3D_FPGA_Interconnects/tree/bdabc4608e1d8684143f748b4d5238b8eed947d1/paper/dac2027_unified_v3)
+
+The final PDF and a clean build from the anonymous archive both have SHA-256 `8be1564a4abe503511cfdbd7d60b79ab769582aabbb07a76d770c88a8934daf4`. The anonymous source archive has SHA-256 `425d4c6dd3a5908b4f82f06a749c248a4d80d34b258015df153fe648dfb5d18d`. The paper branch contains the seven reviewed renderings, regenerated tables and figures, file checksums and the claim-to-evidence index. The nested source package built from a fresh extraction and passed the 1,024-case wave test and native adapter tests on CPU.
+
+- software_research_status: complete. The fixed-rule CPU and GPU implementations, strongest controls, native qualification, formal times, H1–H4 decisions and software resource release are archived. The software allocation controller and route observer exited.
+- paper_status: revised six-page manuscript and one reference page frozen for author review. The author review note identifies the two native route-tree failures, the two-layer scope and the cold-cache condition. The original complete manuscript is preserved at `a9a2b1c2598a9b779ac539e6e53a18af55794d49`. No external submission was made.
+- fpga_status: original user pause maintained. This software study left FPGA management under the existing pause.
+- whole_task_complete: true
