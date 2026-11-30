@@ -15,6 +15,7 @@ def digest(path, cache):
 
 def verify():
     inputs = read(here / 'INPUT_MANIFEST.json')
+    samples = read(here / 'samples.json')
     workers = {}
     for p in (here / 'runs/workers').glob('*/environment.json'):
         env = read(p)
@@ -36,6 +37,15 @@ def verify():
         assert rec['binary'] == digest(Path(args[0]), digests)
         if rec['backend']:
             assert rec['backend'] == digest(Path(env['VPR_LA_BACKEND']), digests)
+        live=[line for line in rec['metrics'] if line.startswith('LA_LIVE ')]
+        if rec['backend']:
+            assert len(live)==1
+            fields=dict(token.split('=',1) for token in live[0].split()[1:])
+            backend_kind='1' if arm in ('M1','M2','alt_cpu') else '2'
+            assert fields['kind']==backend_kind and int(fields['samples'])==samples[case]['samples']
+            assert fields['contexts']=='8' and fields['cold_service']=='1'
+        else:
+            assert not live
         if 'host' in inv:
             assert inv['host'] == worker['host'] and inv['affinity'] == worker['cpus']
             assert worker['gpu'].split(',')[0] == inv['gpu']

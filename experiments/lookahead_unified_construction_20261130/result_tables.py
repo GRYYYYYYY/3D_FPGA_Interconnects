@@ -1,15 +1,37 @@
 """Summarize paired measurements without pooling inputs, GPUs or repeats."""
 import csv
+import json
 from collections import defaultdict
 from statistics import mean, stdev
-from run_native import here
+from run_native import here, b, c
 from summarize_matrix import write_csv
 
 def read_csv(name):
     with (here/name).open() as source:
         return list(csv.DictReader(source))
 
+def native_selection():
+    selected=json.loads((here/'BASELINE_MANIFEST.json').read_text())['native_arm']
+    rows=[]
+    for case,archive in [('gemm',b),('bnn',b),('lstm',c)]:
+        means={}
+        for arm in ('group','flat','pipeline'):
+            times=[]
+            for path in sorted((archive/'formal'/case).glob(f'*/{arm}/record.json')):
+                record=json.loads(path.read_text())
+                build=record['e2_ns']*1e-9
+                elapsed=record['elapsed_to_exit_ns'] if 'elapsed_to_exit_ns' in record else record['end_ns']-record['begin_ns']
+                times.append(build)
+                rows.append(dict(case=case,arm=arm,repeat=record['repeat'],construction_s=build,
+                                 process_s=elapsed*1e-9,selected=selected[case]==arm,
+                                 source_commit='11c3911bbe54332fb5d32198511ce1ae1775f9b4' if case=='lstm' else '671a31e1c9fd18d2242a5c32c4d53ac5f50ec992'))
+            assert len(times)==3
+            means[arm]=mean(times)
+        assert min(means,key=means.get)==selected[case]
+    write_csv('native_selection_ablation.csv',rows)
+
 def summarize():
+    native_selection()
     paired=read_csv('strong_comparisons.csv')
     groups=defaultdict(list)
     for row in paired:
