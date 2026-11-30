@@ -43,6 +43,11 @@ def run(case,arm,rep,phase):
         if phase=='qual':
             env['LA_SAMPLE_OUTPUT']=str(out/'samples.bin')
             if arm!='generic': env['LA_CHECK_MAPPING']='1'
+    if phase=='batch_timing':
+        if case!='bnn' or arm not in ('generic','GPU_M2') or int(rep) not in (4,16,40):
+            raise ValueError('unregistered bounded-batch timing')
+        env.update(VPR_LA_BACKEND=str(here/'build/batch.so'),
+                   LA_FRONTIER_LIBRARY=str(here/'build/gpu.so'),LA_BATCH_SIZE=str(rep))
     if phase=='profile':
         cmd[0]=str(here/'build/profile/vpr')
         if arm in ('M1','M2'):env['VPR_LA_BACKEND']=str(here/'build/cpu_profile.so')
@@ -52,7 +57,7 @@ def run(case,arm,rep,phase):
     if arm=='ref' and hold: env['R61_CAPTURE']=str(out/'capture')
     (out/'invocation.json').write_text(json.dumps(dict(command=cmd,environment=env,host=socket.gethostname(),affinity=sorted(os.sched_getaffinity(0)),gpu=os.environ.get("CUDA_VISIBLE_DEVICES")),indent=2))
     env=dict(os.environ,**env)
-    if phase=='formal':
+    if phase in ('formal','batch_timing'):
         for f in [Path(cmd[1]),Path(cmd[2]),out/'packed.net',out/'fixed.place',out/'rr_graph.xml']:
             with f.open('rb') as stream:
                 while stream.read(8<<20): pass
@@ -79,7 +84,7 @@ def run(case,arm,rep,phase):
     if (out/'wire_map.bin').exists(): record['map']=sha(out/'wire_map.bin')
     if (out/'samples.bin').exists(): record['samples']=sha(out/'samples.bin')
     lines=(out/'process.log').read_text(errors='replace').splitlines()
-    record['metrics']=[line for line in lines if any(x in line for x in ('LA_LIVE','LA_MAPPING','LA_PREPARATION','LA_TARGETS','LA_DEVICE_PREP','V3_COMPUTE_NS','LA_FRONTIER','Final critical path','Total wirelength','Successfully routed','Completed routing consistency','overused RR nodes'))][-18:]
+    record['metrics']=[line for line in lines if any(x in line for x in ('LA_LIVE','LA_MAPPING','LA_PREPARATION','LA_TARGETS','LA_DEVICE_PREP','V3_COMPUTE_NS','LA_FRONTIER','Final critical path','Total wirelength','Successfully routed','Completed routing consistency','overused RR nodes'))]
     if arm=='alt_cuda' and phase=='qual' and (out/'capture.bin').exists():
         record['samples']=sample_tail(out/'capture.bin')
     if phase=='qual' and (arm in backend or (arm=='alt_cuda' and hold)):

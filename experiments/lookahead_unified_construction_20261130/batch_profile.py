@@ -1,5 +1,5 @@
 from run_native import here,sha,sample_tail,b
-import json,os,subprocess,time
+import json,os,subprocess,sys,time
 from pathlib import Path
 def profile_legacy(case,base):
     from run_native import run
@@ -84,6 +84,14 @@ def execute():
         for size in ((4,16,40) if case=='bnn' else (40,)):
             for arm in (('generic','GPU_M1','GPU_M2') if size==40 else ('generic','GPU_M2')):
                 profile_frontier(case,base,size,arm)
+    # Measurement uses the frozen uninstrumented VPR, dispatcher and production GPU.
+    # Separate native processes above retain the complete samples and device occupancy.
+    for size in (4,16,40):
+        for arm in ('generic','GPU_M2'):
+            cmd=[sys.executable,here/'run_native.py','bnn',arm,str(size),'batch_timing']
+            subprocess.run(cmd,check=True)
+            actual=here/'runs/batch_timing/bnn'/str(size)/arm/'wire_map.bin'
+            assert sha(actual)==sha(b/'qualification/bnn/0/alt_cpu/wire_map.bin')
     # Separate hardware-counter replay; lack of profiler permission is retained.
     import shutil
     profile=here/'runs/hardware_counters'

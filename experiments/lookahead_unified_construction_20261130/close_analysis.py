@@ -38,8 +38,16 @@ def close():
         for arm in ('generic','GPU_M2'):
             p=here/'runs/batches'/str(size)/arm/'receipt.json';r=read(p)
             assert r['exit']==0 and r['samples_equal'] and r['map_equal']
-            cap=dict(batch=size,arm=arm,device_used_mib=r['max_used_mib'],idle_mib=r['baseline_mib'],process_s=r['process_ns']/1e9)
-            cap['construction_s']=int(next(x.split()[1] for x in r['metrics'] if x.startswith('V3_COMPUTE_NS')))/1e9
+            timed_dir=here/'runs/batch_timing/bnn'/str(size)/arm
+            timed=read(timed_dir/'receipt.json')
+            env=read(timed_dir/'invocation.json')['environment']
+            assert timed['exit']==0 and timed['map']==read(here/'runs/qual/bnn/0'/arm/'receipt.json')['map']
+            assert 'LA_SAMPLE_OUTPUT' not in env and 'LA_CHECK_MAPPING' not in env
+            def build_s(row):
+                return int(next(x.split()[1] for x in row['metrics'] if x.startswith('V3_COMPUTE_NS')))/1e9
+            cap=dict(batch=size,arm=arm,device_used_mib=r['max_used_mib'],idle_mib=r['baseline_mib'],
+                     process_s=timed['process_ns']/1e9,construction_s=build_s(timed),
+                     capture_profile_construction_s=build_s(r))
             cap['total_h2d']=sum(int(re.search(r'h2d_bytes=(\d+)',x)[1]) for x in r['metrics'] if x.startswith('LA_FRONTIER'))
             capacity.append(cap)
     write_csv('batch_capacity.csv',capacity)
