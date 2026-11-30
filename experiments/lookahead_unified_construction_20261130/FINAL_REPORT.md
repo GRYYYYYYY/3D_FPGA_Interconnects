@@ -1,8 +1,10 @@
 # Source-indexed lookahead construction
 
+**Research classification: SPEED_AND_MEMORY_GAIN.** The reference for this classification is the fastest qualified general GPU, which was the uncompressed frontier on all five inputs. The full-concurrency memory comparison was measured on BNN and GEMM.
+
 Factoring the target map by source and pin geometry improved complete construction on all five full native inputs. The geometric GPU beat the fastest general GPU by 1.54× on GEMM, 1.43× on BNN, 1.40× on LSTM and 1.19× on each of two preregistered vertical-density variants. All three paired repeats favored geometry on every input. Across the original circuits the strongest same-rule CPU also used geometry. Its construction took 4.04–5.10 times as long as the geometric GPU. These speed ratios compare complete constructors on matched workers.
 
-The benefit occurs principally before resident search. On GEMM, mean native conversion fell from 3.416 to 1.560 s between the generic and geometric frontier. Resident search changed from 0.502 to 0.505 s. The corresponding BNN intervals were 1.429 to 0.653 s for conversion and 0.208 to 0.210 s for search. The faster constructor changes end-to-end time by about 1–2% against the stronger general GPU.
+The benefit occurs principally before resident search. On GEMM, mean native conversion fell from 3.416 to 1.560 s between the generic and geometric frontier. Resident search changed from 0.502 to 0.505 s. The corresponding BNN intervals were 1.429 to 0.653 s for conversion and 0.208 to 0.210 s for search. Against the stronger general GPU, the end-to-end speed ratio is 1.013–1.021×. At fixed non-construction time, even eliminating the mapped constructor would produce mean process speedups of only 1.027×, 1.035× and 1.031× on GEMM, BNN and LSTM. The corresponding bounds are 1.133× and 1.128× on the two density variants.
 
 ## Full native comparison
 
@@ -47,9 +49,39 @@ The separate native BNN map and separable runs used identical serialization-free
 
 ## Resource diagnostic and delivery
 
-The formal matrix and route checks are complete. The independent device-memory and bounded-batch block is running. The strongest CPU and GPU raw records, paired ratios and standard deviations are in formal_raw.csv, formal_summary.csv, strong_summary.csv and resources_and_quality.csv. Storage and H2D accounting are in storage_ledger.csv.
+At full concurrency, measuring the complete native process at 100 ms intervals gave the following additional GPU occupancy above each process’s initial device reading. Occupancy includes runtime allocations. The sample can miss a short peak. Requested allocations and host RSS are reported separately.
 
-- software_research_status: all 102 matched formal processes verified, resource diagnostic in progress
-- paper_status: working revision with completed three-circuit results, held separately from the frozen a9a2b1c2598a9b779ac539e6e53a18af55794d49 manuscript
-- fpga_status: original user pause maintained
-- whole_task_complete: false
+| Full native task, 40 samples | BNN (GiB) | GEMM (GiB) |
+|---|---:|---:|
+| Dense GPU | 4.741 | 10.325 |
+| General frontier GPU | 7.194 | 16.052 |
+| Explicit compact GPU | 6.767 | 15.081 |
+| Geometric GPU | 6.618 | 14.712 |
+
+The dense GPU had lower total occupancy than the geometric frontier at full concurrency on both measured graphs. In the frontier, per-source pending, touched and closing lists occupy substantial device space. The measured representation saving applies with traversal held constant. Both full tasks fit on the H100.
+
+**H4, bounded batches.** Every size completes all 40 native BNN samples, reproducing the complete CPU sample and serialized map bytes. The memory diagnostics profile preparation and capture outputs. The times below come from independent cold processes using the uninstrumented production native VPR and GPU backend, without sample capture or online reference solving. Each configuration supplies one sizing observation.
+
+| In-flight limit | Backend | Additional GPU occupancy (GiB) | Lookahead Construction Time (s) | End-to-End Process Time (s) | Total H2D payload (GB) |
+|---:|---|---:|---:|---:|---:|
+| 4 | General frontier | 1.540 | 3.827 | 66.427 | 4.799 |
+| 4 | Geometric frontier | 1.515 | 3.347 | 65.773 | 4.535 |
+| 16 | General frontier | 3.427 | 3.334 | 65.992 | 1.899 |
+| 16 | Geometric frontier | 3.218 | 2.456 | 64.831 | 1.360 |
+| 40 | General frontier | 7.194 | 3.121 | 65.538 | 1.071 |
+| 40 | Geometric frontier | 6.618 | 2.185 | 64.814 | 0.453 |
+
+The smaller batch limit lowers measured occupancy for both frontiers. Repeated graph preparation and transfer increase cold construction time. No sample was duplicated or removed, and these measurements do not identify a task that previously exceeded H100 capacity.
+
+The hardware-counter receipt is retained under hardware_counters in raw_records.zip. Nsight Compute connected to the BNN expansion probe and returned ERR_NVGPUCTRPERM for the hardware counters. Physical DRAM read and write bytes are therefore unavailable. The logical edge-prefix counts and completed host-to-device payloads have distinct, independently recorded scopes.
+
+## Evidence, resource release and publication
+
+10 serial H100 allocations used 3.994 platform-reported hours. The upper charge including setup and retention reserve is 4.346 hours out of 12. Terminal allocation intervals do not overlap. The two failed LSTM workers were charged, and the rejected initial manifest obtained no device. The last job was released. allocation_cost.csv separates successful formal processes, excluded blocks, qualification, diagnostics and remaining overhead.
+
+The protected original paper, main and experimental branches are identified in PROTECTED_REFS.json. The original frozen PDF and anonymous source archive match their Git blobs. Production ABI, source, binary, dynamic library and invocation bindings are recorded in SOURCE_BINDING.json, CANDIDATE_BINDING.json, DIAGNOSTIC_BINDING.json and MATCHED_INPUT_BINDING.json. The initial compute worker recorded the H100 driver, CUDA toolchain, power limit and observed clock. The experiments used the platform clock policy. The 102 successful comparisons use one worker per repeat. Per-process times, paired ratios, standard deviations, all quality records, H2D bytes, sampled occupancy, and raw native logs accompany the implementation. Large input graphs, routes, captures and cores remain at their bound shared-storage paths.
+
+- software_research_status: completed bounded implementation, qualification, matched GPU/CPU comparisons, two architecture holdouts, H1–H4 decisions and resource release
+- paper_status: complete experimental evidence exported for final manuscript and anonymous package verification
+- fpga_status: original user pause maintained. No FPGA process, budget, lock or recovery entry was operated.
+- whole_task_complete: false (final paper and remote release verification pending)

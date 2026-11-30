@@ -1,0 +1,152 @@
+{
+  "production_digest_matching_source_commit": "69eecdd1f41fe5166b4a85e724b81a72b97a2a3a",
+  "protected_binaries": {
+    "vpr": "d75d54f35e6c0f580f6bfeffa93d305155be5ffb556d253880102f3579981ae3",
+    "cpu.so": "10cf6ac78f9fe4dd0eec20c0a70e0f659dfd2c0c3a0d1b6751037137c0b5a356",
+    "gpu.so": "7afa3de7f6793eb23bbe25703e2b62075a562ccf4bd36f1ca7cd173c26ca6945",
+    "batch.so": "152ddc3bc3cbd25e6dd1d5339c6885a193cf6475bafbd2e39d428fea3acaafd3"
+  },
+  "later_diagnostic_sources": {
+    "accel/lookahead/gemm_bnn_native_completion/source/include/mapping_v2.hpp": "27ef9802b46df32a70c52335c2dc43f0228357cc00f068b7becb2011688766e0",
+    "accel/lookahead/gemm_bnn_native_completion/source/native_outer/router_lookahead_map_utils.cpp": "b93b60bf8ee81d89faf4ac61af600d0e3123201b6cee9c4ffa206d63db4811ff",
+    "accel/lookahead/gemm_bnn_native_completion/source/native_outer/vpr_live.cpp": "e16f14ea8ed7677b8b77939f78235d21edb0ec314428e3f2f39ac334144eeb60",
+    "accel/lookahead/gemm_bnn_native_completion/source/round6_1/frontier_gpu.cu": "763a39069a3b131cce305834a31c1e133c8cca72e7ca5eb472b21423c8d6366f",
+    "accel/lookahead/gemm_bnn_native_completion/source/round6_1/backend_v2.cpp": "acea23720bb57988b71e3027a23bb648d3622f64aaadff09e64b7fd5506a8c5b",
+    "accel/lookahead/gemm_bnn_native_completion/source/round6_1/batch_backend.cpp": "150450789c6945c28b91adcf2ae32a2a58d255e9cf48a6bb8931f81092d6c512",
+    "accel/lookahead/gemm_bnn_native_completion/source/round6_1/prepare_v2.hpp": "c3826716c0c8e3ca1c1f9db713330cfb16de2edcc12d39e841bd295be41e9438",
+    "accel/lookahead/gemm_bnn_native_completion/source/round6_1/bucket61.hpp": "b1b1842c88ea42328d1c2038f0adb0d5a51fa17479cd68abbac5bcb8276bb338",
+    "accel/lookahead/gemm_bnn_native_completion/source/round6_1/dense_mapped.cu": "414c67f1e983769cca74a7f1b73f9a7e5aaf790f639b0c2843b5fb8fa1ff765b",
+    "accel/lookahead/gemm_bnn_native_completion/source/round6_1/cuda_solver61.cuh": "e44a52a48fb42b313a76261cfd75f2c10cf9365edd81122fc0bcb06e8b75a548",
+    "experiments/lookahead_unified_construction_20261130/check_device_waves.hpp": "539ed4825e5de96793032b4b4853a846c913c761fcf219a537dca54c186d5bc6",
+    "experiments/lookahead_unified_construction_20261130/reference.hpp": "dc45af69a3760fd5af73b3c14cda84be74395cced949ce8a353f85d399354e1b"
+  },
+  "conditional_builds": {
+    "build/profile/vpr": "74066d76715fcd86fbf93e8c22a662b9a72a9ae5c697d6d4896fcfef63f8f438",
+    "build/cpu_profile.so": "556285554aa3459617d787e74bf6fcd35aa4e21c6ce41882e8b456724e26ce8e",
+    "build/gpu_profile.so": "cf3e4adb84b30fd34757753ca8e15b089ee7834ebaed5c616ef9344b5132d64f",
+    "build/gpu_trace.so": "64c9bdeec19fd3877763548d7a2c40ef906b54a9424a6518f6a58549e8a6c47d",
+    "build/dense_mapped.so": "ecddbf90f8b2397f9f9b4d5195bc1be589a0385b0407236ff43aa8b1ea6d9192",
+    "build/backend_test": "4a63b8d0809995e416cb68fa4b60ca5d056a5e9fc2c17c31811d1a91969c9baf"
+  },
+  "native_profile_commands": "profile_native_commands.json",
+  "device_build_commands": {
+    "command": [
+      "nvcc",
+      "-std=c++17",
+      "-O3",
+      "-arch=sm_90",
+      "--ftz=false",
+      "--fmad=false",
+      "--shared",
+      "-Xcompiler",
+      "-fPIC",
+      "-I/inspire/hdd/global_user/guoruiyuan-253208540291/FPGA_routing_acceleration/LA_unified_sw/accel/lookahead/gemm_bnn_native_completion/source/include",
+      "/inspire/hdd/global_user/guoruiyuan-253208540291/FPGA_routing_acceleration/LA_unified_sw/accel/lookahead/gemm_bnn_native_completion/source/round6_1/dense_mapped.cu",
+      "-o",
+      "/inspire/hdd/global_user/guoruiyuan-253208540291/FPGA_routing_acceleration/LA_unified_sw/experiments/lookahead_unified_construction_20261130/build/dense_mapped.so"
+    ],
+    "exit": 0,
+    "trace_command": [
+      "nvcc",
+      "-DLA_CHECK_DEVICE_WAVES",
+      "-I/inspire/hdd/global_user/guoruiyuan-253208540291/FPGA_routing_acceleration/LA_unified_sw/experiments/lookahead_unified_construction_20261130",
+      "-std=c++17",
+      "-O3",
+      "-arch=sm_90",
+      "--ftz=false",
+      "--fmad=false",
+      "--shared",
+      "-Xcompiler",
+      "-fPIC",
+      "-I/inspire/hdd/global_user/guoruiyuan-253208540291/FPGA_routing_acceleration/LA_unified_sw/accel/lookahead/gemm_bnn_native_completion/source/include",
+      "/inspire/hdd/global_user/guoruiyuan-253208540291/FPGA_routing_acceleration/LA_unified_sw/accel/lookahead/gemm_bnn_native_completion/source/round6_1/frontier_gpu.cu",
+      "-o",
+      "/inspire/hdd/global_user/guoruiyuan-253208540291/FPGA_routing_acceleration/LA_unified_sw/experiments/lookahead_unified_construction_20261130/build/gpu_trace.so"
+    ],
+    "profile_command": [
+      "nvcc",
+      "-DLA_PROFILE_PREPARATION",
+      "-I/inspire/hdd/global_user/guoruiyuan-253208540291/FPGA_routing_acceleration/LA_unified_sw/experiments/lookahead_unified_construction_20261130",
+      "-std=c++17",
+      "-O3",
+      "-arch=sm_90",
+      "--ftz=false",
+      "--fmad=false",
+      "--shared",
+      "-Xcompiler",
+      "-fPIC",
+      "-I/inspire/hdd/global_user/guoruiyuan-253208540291/FPGA_routing_acceleration/LA_unified_sw/accel/lookahead/gemm_bnn_native_completion/source/include",
+      "/inspire/hdd/global_user/guoruiyuan-253208540291/FPGA_routing_acceleration/LA_unified_sw/accel/lookahead/gemm_bnn_native_completion/source/round6_1/frontier_gpu.cu",
+      "-o",
+      "/inspire/hdd/global_user/guoruiyuan-253208540291/FPGA_routing_acceleration/LA_unified_sw/experiments/lookahead_unified_construction_20261130/build/gpu_profile.so"
+    ]
+  },
+  "device_test_output": "LA_FRONTIER waves=6 device_alloc_bytes=1706 h2d_bytes=448\nLA_FRONTIER waves=6 device_alloc_bytes=1686 h2d_bytes=428\nLA_FRONTIER waves=6 device_alloc_bytes=1766 h2d_bytes=508\nLA_FRONTIER waves=6 device_alloc_bytes=1706 h2d_bytes=448\nLA_FRONTIER waves=6 device_alloc_bytes=1686 h2d_bytes=428\nLA_FRONTIER waves=6 device_alloc_bytes=1766 h2d_bytes=508\nnative ABI, source order, wave reopening, row prefix and complete pairs passed\nLA_FRONTIER waves=6 device_alloc_bytes=1706 h2d_bytes=448\nLA_FRONTIER waves=6 device_alloc_bytes=1686 h2d_bytes=428\nLA_FRONTIER waves=6 device_alloc_bytes=1766 h2d_bytes=508\nLA_FRONTIER waves=6 device_alloc_bytes=1706 h2d_bytes=448\nLA_FRONTIER waves=6 device_alloc_bytes=1686 h2d_bytes=428\nLA_FRONTIER waves=6 device_alloc_bytes=1766 h2d_bytes=508\nnative ABI, source order, wave reopening, row prefix and complete pairs passed\nnative ABI, source order, wave reopening, row prefix and complete pairs passed\n",
+  "directly_observed_loads": [
+    {
+      "qualification": "qual/bnn/0/DENSE_M1",
+      "library": "dense_mapped.so",
+      "sha256": "ecddbf90f8b2397f9f9b4d5195bc1be589a0385b0407236ff43aa8b1ea6d9192"
+    },
+    {
+      "qualification": "qual/bnn/0/DENSE_M2",
+      "library": "dense_mapped.so",
+      "sha256": "ecddbf90f8b2397f9f9b4d5195bc1be589a0385b0407236ff43aa8b1ea6d9192"
+    },
+    {
+      "qualification": "qual/density12/0/GPU_M2",
+      "library": "gpu.so",
+      "sha256": "7afa3de7f6793eb23bbe25703e2b62075a562ccf4bd36f1ca7cd173c26ca6945"
+    },
+    {
+      "qualification": "qual/density12/0/alt_cuda",
+      "library": "libcuda61.so",
+      "sha256": "9f5c60501adde4cec5a59aef55de0acf82732c7ff23821f4d456d444d20d00b1"
+    },
+    {
+      "qualification": "qual/density12/0/generic",
+      "library": "gpu.so",
+      "sha256": "7afa3de7f6793eb23bbe25703e2b62075a562ccf4bd36f1ca7cd173c26ca6945"
+    },
+    {
+      "qualification": "qual/density3/0/GPU_M2",
+      "library": "gpu.so",
+      "sha256": "7afa3de7f6793eb23bbe25703e2b62075a562ccf4bd36f1ca7cd173c26ca6945"
+    },
+    {
+      "qualification": "qual/density3/0/alt_cuda",
+      "library": "libcuda61.so",
+      "sha256": "9f5c60501adde4cec5a59aef55de0acf82732c7ff23821f4d456d444d20d00b1"
+    },
+    {
+      "qualification": "qual/density3/0/generic",
+      "library": "gpu.so",
+      "sha256": "7afa3de7f6793eb23bbe25703e2b62075a562ccf4bd36f1ca7cd173c26ca6945"
+    },
+    {
+      "qualification": "qual/gemm/0/GPU_M1",
+      "library": "gpu.so",
+      "sha256": "7afa3de7f6793eb23bbe25703e2b62075a562ccf4bd36f1ca7cd173c26ca6945"
+    },
+    {
+      "qualification": "qual/gemm/0/GPU_M2",
+      "library": "gpu.so",
+      "sha256": "7afa3de7f6793eb23bbe25703e2b62075a562ccf4bd36f1ca7cd173c26ca6945"
+    },
+    {
+      "qualification": "qual/gemm/0/generic",
+      "library": "gpu.so",
+      "sha256": "7afa3de7f6793eb23bbe25703e2b62075a562ccf4bd36f1ca7cd173c26ca6945"
+    },
+    {
+      "qualification": "qual/lstm/0/GPU_M2",
+      "library": "gpu.so",
+      "sha256": "7afa3de7f6793eb23bbe25703e2b62075a562ccf4bd36f1ca7cd173c26ca6945"
+    },
+    {
+      "qualification": "qual/lstm/0/generic",
+      "library": "gpu.so",
+      "sha256": "7afa3de7f6793eb23bbe25703e2b62075a562ccf4bd36f1ca7cd173c26ca6945"
+    }
+  ]
+}

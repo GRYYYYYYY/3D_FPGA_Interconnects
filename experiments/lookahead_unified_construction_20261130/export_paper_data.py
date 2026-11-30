@@ -1,11 +1,16 @@
 """Copy only manuscript data fields into the anonymous paper worktree."""
 from run_native import here,root
-from close_analysis import close
-import csv,json,shutil,subprocess
+from close_analysis import close, formal
+import csv,json,shutil,subprocess,sys
 dest=root/'LA_unified_paper/paper/dac2027_unified_v3'
-def export():
-    close()
-    for name in ['selection.json','batch_capacity.csv','full_size_memory.csv','BASELINE_MANIFEST.json']:
+def export(include_capacity=True):
+    names=['selection.json','BASELINE_MANIFEST.json']
+    if include_capacity:
+        close()
+        names.extend(['batch_capacity.csv','full_size_memory.csv'])
+    else:
+        formal()
+    for name in names:
         shutil.copyfile(here/name,dest/'data'/name)
     for name in ['formal_raw.csv','formal_paired.csv','formal_summary.csv','strong_comparisons.csv']:
         with (here/name).open() as f,(dest/'data'/name).open('w') as out:
@@ -31,4 +36,4 @@ def export():
         anchor=r'\subsection{Activity and sharing opportunities}'
         assert s.count(anchor)==1
         paper.write_text(s.replace(anchor,include+'\n'+anchor))
-if __name__=='__main__':export()
+if __name__=='__main__':export('--formal-only' not in sys.argv[1:])
