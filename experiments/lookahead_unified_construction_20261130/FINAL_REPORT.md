@@ -1,32 +1,55 @@
-# Research checkpoint
+# Source-indexed lookahead construction
 
-On BNN the geometric mapping reduced mean Lookahead Construction Time from 3.147 s with the general frontier and 3.170 s with the older dense GPU to 2.199 s. All arms used all 40 sampled wires. On the same H100 worker this difference reduced mean End-to-End Process Time from 65.460 s with the general frontier to 64.241 s. Three independent fresh processes supplied each mean. The fastest fixed-rule CPU representation was also geometric, at 8.877 s construction and 70.822 s process. These results freeze the BNN-selected deployable choices. On GEMM all 27 formal processes and independent route checks have now completed. The geometric GPU averaged 4.460 s construction and 171.754 s process, compared with 6.853 and 174.064 s for the generic frontier. The older dense GPU averaged 7.524 and 175.671 s. The per-repeat ratios against the faster general GPU averaged 1.536 and 1.014 respectively. A final interpretation across the full matrix awaits the remaining input blocks.
+Factoring the target map by source and pin geometry improved complete construction on all five full native inputs. The geometric GPU beat the fastest general GPU by 1.54× on GEMM, 1.43× on BNN, 1.40× on LSTM and 1.19× on each of two preregistered vertical-density variants. All three paired repeats favored geometry on every input. Across the original circuits the strongest same-rule CPU also used geometry. Its construction took 4.04–5.10 times as long as the geometric GPU. These speed ratios compare complete constructors on matched workers.
 
-| BNN arm | Lookahead Construction Time (s, mean ± sample SD) | End-to-End Process Time (s, mean ± sample SD) |
-|---|---:|---:|
-| Stock | 59.940 ± 0.388 | 121.875 ± 0.374 |
-| Native-preserving Pipeline CPU | 10.460 ± 0.131 | 72.429 ± 0.153 |
-| Fixed-rule CPU, dense map | 9.843 ± 0.214 | 71.994 ± 0.236 |
-| Fixed-rule CPU, explicit IPIN map | 9.227 ± 0.187 | 71.367 ± 0.322 |
-| Fixed-rule CPU, geometric map | 8.877 ± 0.049 | 70.822 ± 0.115 |
-| Dense GPU | 3.170 ± 0.014 | 65.380 ± 0.268 |
-| General frontier GPU | 3.147 ± 0.091 | 65.460 ± 0.194 |
-| Frontier GPU, explicit IPIN map | 2.476 ± 0.014 | 65.012 ± 0.541 |
-| Frontier GPU, geometric map | 2.199 ± 0.017 | 64.241 ± 0.039 |
+The benefit occurs principally before resident search. On GEMM, mean native conversion fell from 3.416 to 1.560 s between the generic and geometric frontier. Resident search changed from 0.502 to 0.505 s. The corresponding BNN intervals were 1.429 to 0.653 s for conversion and 0.208 to 0.210 s for search. The faster constructor changes end-to-end time by about 1–2% against the stronger general GPU.
 
-The 27 BNN routes passed independent native FULL checking, STA, zero overuse and the paired Stock QoR thresholds. Each new GPU representation also matched the complete fixed-rule CPU sample and wire-map bytes on GEMM in qualification. Both CPU representations matched on all five inputs. The new architecture inputs share the convolution circuit and two layers, while changing the actual vertical connectivity. Each of their independent CPU references produces 72,764 finite source-to-opposite-layer output cells across 40 jobs. A three-layer graph failed the native CHANZ layer-index check.
+## Full native comparison
 
-The BNN geometric representation copied 453.5 MB of host input to the device, including graph and job data, compared with 1,070.7 MB for the generic frontier. Their requested device allocations were 6.53 and 7.15 GB. The dense traversal requires only 4.52 GB because it omits the frontier work lists. Sampled device occupancy and bounded-batch results await the reserved diagnostics.
+Each cell shows Lookahead Construction Time / End-to-End Process Time in seconds, averaged over three independent successful native processes. D3 and D12 change vertical density on the same convolution circuit. A dash denotes an unmeasured formal arm.
 
-The normalized BNN replay counted 158.75 million pending entries against 8.87 billion live dense slots. Prefix requests totaled 10.65 GB, with a per-round union of 2.86 GB. A CPU grouping probe recovered all 102,918,965 source memberships. The qualified generic search consumed 0.208 s of a 3.194 s cold construction. The additional candidate limits in-flight sources. Cross-source grouping has no measured GPU speed or physical-traffic result.
+| Arm | GEMM | BNN | LSTM | D3 | D12 |
+|---|---:|---:|---:|---:|---:|
+| Stock | 178.369 / 344.848 | 59.940 / 121.875 | 61.736 / 132.152 | 10.925 / 17.242 | 13.494 / 20.804 |
+| Native-preserving CPU | 26.480 / 191.939 | 10.460 / 72.429 | 10.607 / 81.171 | — | — |
+| Strongest same-rule CPU | 22.727 / 188.879 | 8.877 / 70.822 | 9.062 / 79.442 | — | — |
+| Dense GPU | 7.524 / 175.671 | 3.170 / 65.380 | 3.203 / 73.940 | 1.053 / 7.513 | 1.099 / 8.283 |
+| General frontier GPU | 6.853 / 174.064 | 3.147 / 65.460 | 3.106 / 73.573 | 1.012 / 7.422 | 1.082 / 8.165 |
+| Geometric frontier GPU | 4.460 / 171.754 | 2.199 / 64.241 | 2.214 / 72.574 | 0.852 / 7.279 | 0.910 / 7.994 |
 
-The independent BNN native separable diagnostic exceeded both +5% QoR thresholds. Its nested call to the map builder and unimplemented serializer are documented in native_alternatives.md. Both diagnostic routes passed independent FULL/STA.
+| Input | Fastest general / geometric construction (mean ± sample SD) | Fastest general / geometric process | Maximum CPD / wirelength change vs. paired Stock | Geometric process peak RSS (GiB) |
+|---|---:|---:|---:|---:|
+| gemm | 1.536 ± 0.011 | 1.013 | +0.000% / -0.066% | 15.64 |
+| bnn | 1.432 ± 0.039 | 1.019 | +0.000% / +0.068% | 7.09 |
+| lstm | 1.403 ± 0.013 | 1.014 | +0.000% / -0.085% | 7.14 |
+| density3 | 1.188 ± 0.031 | 1.020 | +0.000% / +0.153% | 1.37 |
+| density12 | 1.189 ± 0.022 | 1.021 | +0.000% / +0.027% | 1.56 |
 
-- software_research_status: BNN and GEMM complete with 54 independent route checks. The LSTM block has started after terminal confirmation for the previous worker. Holdout and capacity diagnostics are queued.
-- paper_status: independent working manuscript. The complete fallback is a9a2b1c2598a9b779ac539e6e53a18af55794d49.
-- fpga_status: original user pause retained.
+The general frontier was faster by mean construction on each input than the older dense GPU. BNN selected this general control and the geometric mapping before the later inputs were timed. Relative to the dense GPU, frontier scheduling alone gave mean paired construction ratios of 1.098, 1.008, 1.031, 1.040 and 1.016 in table order. On BNN the three-run dispersion is substantial relative to the scheduling difference. On GEMM and BNN the explicit compact GPU gave 5.197 s and 2.476 s construction, respectively. Both beat the uncompressed frontier while the geometric variant was faster still. The original CPU, compact CPU and geometry CPU all received the same eight-core schedule. Native Group/Flat/Pipeline selection comes from the original matched constructor times in native_selection_ablation.csv.
+
+## Correctness and reliability
+
+All 102 retained routes passed independent FULL checking and STA with zero overuse. All 102 also met both paired Stock bounds. The largest wirelength increase among the geometric rows was 0.153%. Maximum critical-path delay was unchanged on each input at the reported precision. Native-preserving CPU maps match their Stock references on the three original circuits. Fixed-rule CPU and GPU qualification compares every sample pair and missing position plus the ordered native wire-map bytes against independent CPU outputs. The normalized tests cover same-bucket reopening, stale and migrated pending entries, row-prefix termination, tied proposals, signed zero admission and FP32 extension-order reversal.
+
+LSTM Stock completed three of five fresh formal attempts. The two failures wrote the expected Stock map and then faulted at instruction 0x27bf4a in RouteTree::add_subtree_from_heap in the pinned Stock executable. The two cores, their hashes and input/command receipts are retained. The incomplete blocks contain 13 successful controls in addition to those two crashes. Both blocks were excluded in full. The third host completed repeat 2 without a local Stock retry. The accepted timings describe successful processes. These two new faults are separate from the earlier LSTM failure in the frozen experimental history.
+
+## Mechanisms and applicability
+
+**H1, mapping.** The measured conversion and complete-time reductions hold across the tested graphs. Actual successful H2D payloads on BNN were 1,071 MB with the generic frontier, 613 MB with explicit pin entries and 453 MB with geometric descriptors. Costs for target counting, the shared RR-to-pin table and descriptors remain inside construction. The per-source search state still scales with the number of in-flight samples.
+
+**H2, activity.** BNN expanded 102.92 million vertices across 59 global rounds. There were 8.87 billion candidate dense slots among still-live sources. The unique frontier inspected 158.75 million pending entries and committed 104.21 million touched destinations. Avoiding empty traversal has a smaller and more variable cold effect than reworking source mapping.
+
+**H3, shared adjacency.** BNN requested 10.65 GB of effective edge prefixes with a 2.86 GB sum of per-round unions. A single-core grouping probe constructed source masks in 0.550 s. Unequal source widths would leave 46.97% of equal-rate source slots useful under a barrier at the heaviest source. The qualified generic resident interval was 0.208 s in a 3.194 s cold construction. The research selected bounded batching for implementation. The overlap measurement establishes no physical DRAM saving from cross-source sharing.
+
+The two new architectures have 900,487 and 925,768 nodes and 8,162,932 and 9,720,436 edges. Their planar edge counts match while edges touching spanning resources increase from 519,168 to 2,076,672. All 40 native samples were retained in each. Both reference searches record 72,764 finite opposite-layer cells across their sources and happen to produce identical complete sample bytes. The attempted three-layer graph failed its native CHANZ index check. These experiments vary vertical density on two layers and reuse one circuit.
+
+The separate native BNN map and separable runs used identical serialization-free options on the editor CPU. Separable required 256.66 s including its nested map versus 65.16 s for map alone. Both routes passed independent checks, while separable exceeded the +5% bounds for both CPD and wirelength. native_alternatives.md records the source chain and hardware scope.
+
+## Resource diagnostic and delivery
+
+The formal matrix and route checks are complete. The independent device-memory and bounded-batch block is running. The strongest CPU and GPU raw records, paired ratios and standard deviations are in formal_raw.csv, formal_summary.csv, strong_summary.csv and resources_and_quality.csv. Storage and H2D accounting are in storage_ledger.csv.
+
+- software_research_status: all 102 matched formal processes verified, resource diagnostic in progress
+- paper_status: working revision with completed three-circuit results, held separately from the frozen a9a2b1c2598a9b779ac539e6e53a18af55794d49 manuscript
+- fpga_status: original user pause maintained
 - whole_task_complete: false
-
-LSTM recovery checkpoint on 30 November. Repeat 0 passed all eight independent route rereads. On repeat 1 the native Stock constructor returned in 61.755 s and wrote the expected map, followed by SIGSEGV in parallel routing. The core's program counter resolves to RouteTree::add_subtree_from_heap. The binary carries no matching source-line information for this instruction. Seven successful arms from the incomplete repeat are retained outside the comparison. The recovery worker replays the entire second block and runs the third at the same parameters. Its resource charge is separate from the failed worker.
-
-The recovery worker completed LSTM repeat 1 with eight independent route reads. In repeat 2, Stock again wrote the expected native map before SIGSEGV. Both new cores resolve to the same instruction in RouteTree::add_subtree_from_heap in the same Stock binary. Six successful arms and the failed Stock invocation of that incomplete repeat are preserved together. A third allocation runs the complete final repeat. The single-H100 ledger charged both failed jobs before this submission.
