@@ -23,8 +23,10 @@ def verify():
             continue
         case, first, last = env['case'].split('-')
         repeats=range(int(first), int(last)+1)
-        if p.parent.name=='lstm-1130-a':
-            repeats=read(here/'evidence/lstm_stock_failure.json')['accepted_repeats']
+        for f in (here/'evidence').glob('lstm_stock_failure*.json'):
+            recovery=read(f)
+            if recovery['attempt']==p.parent.name:
+                repeats=recovery['accepted_repeats']
         for i in repeats:
             workers[case, i] = env
     digests, blocks = {}, {}

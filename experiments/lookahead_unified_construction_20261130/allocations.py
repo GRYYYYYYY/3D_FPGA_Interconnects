@@ -62,12 +62,12 @@ def main():
         raise RuntimeError('inconsistent cumulative allocation receipt')
     completed={j['name']:j for j in ledger}
     for case,attempt in [('dev','dev-1130-b'),('bnn-0-2','bnn-1130-a'),('gemm-0-1','gemm01-1130-a'),
-        ('gemm-2-2','gemm2-1130-a'),('lstm-0-2','lstm-1130-a'),('lstm-1-2','lstm12-1130-b'),('density3-0-2','density3-1130-a'),('density12-0-2','density12-1130-a')]:
+        ('gemm-2-2','gemm2-1130-a'),('lstm-0-2','lstm-1130-a'),('lstm-1-2','lstm12-1130-b'),('lstm-2-2','lstm2-1130-c'),('density3-0-2','density3-1130-a'),('density12-0-2','density12-1130-a')]:
         if 'la-unified-'+attempt in completed:
-            if attempt=='lstm-1130-a' and completed['la-unified-'+attempt]['status']=='job_failed':
-                failure=here/'runs/failed_blocks'/attempt/'lstm/1/stock/receipt.json'
-                assert json.loads(failure.read_text())['exit']==-11
-                continue
+            if completed['la-unified-'+attempt]['status']=='job_failed':
+                failures=list((here/'runs/failed_blocks'/attempt).glob('lstm/*/stock/receipt.json'))
+                if failures and all(json.loads(f.read_text())['exit']==-11 for f in failures):
+                    continue
             if not (here/'runs/workers'/attempt/'done.json').exists():
                 raise RuntimeError('previously charged block incomplete: '+attempt)
             continue
@@ -78,6 +78,10 @@ def main():
         s=observe(job,attempt)
         spent+=charge(s);ledger.append(dict(**s,conservative_allocated_s=charge(s)))
         write(here/'ALLOCATION_LEDGER.json',dict(allocated_upper_s=spent,jobs=ledger))
-        if not (here/'runs/workers'/attempt/'done.json').exists():raise RuntimeError(f'worker incomplete: {s}')
+        if not (here/'runs/workers'/attempt/'done.json').exists():
+            if attempt=='lstm2-1130-c':
+                write(here/'runs/incomplete-lstm-final.json',s)
+                continue
+            raise RuntimeError(f'worker incomplete: {s}')
     write(here/'runs/queue-ended.json',dict(ended=time.time()))
 if __name__=='__main__':main()

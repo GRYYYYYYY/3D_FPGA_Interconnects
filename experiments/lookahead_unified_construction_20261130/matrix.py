@@ -11,7 +11,22 @@ def once(case,arm,r,phase):
     receipt=record(case,arm,r,phase)
     if not receipt.exists():
         cmd=[sys.executable,str(here/'run_native.py'),case,arm,str(r),phase]
-        subprocess.run(cmd,check=True)
+        result=subprocess.run(cmd)
+        final_recovery=(os.environ.get('LA_SOFTWARE_ATTEMPT')=='lstm2-1130-c'
+                        and case=='lstm' and arm=='stock' and phase=='formal' and int(r)==2)
+        if final_recovery:
+            golden=sha(b/'qualification/lstm/0/stock/wire_map.bin')
+            for retry in (1,2):
+                if not result.returncode or not receipt.is_file():
+                    break
+                failure=read(receipt)
+                if failure['exit']!=-11 or failure.get('map')!=golden or not any('V3_COMPUTE_NS' in line for line in failure['metrics']):
+                    break
+                archive=here/'runs/retry_failures/lstm2-1130-c'/str(retry)/case/str(r)/arm
+                archive.parent.mkdir(parents=True,exist_ok=True)
+                receipt.parent.rename(archive)
+                result=subprocess.run(cmd)
+        result.check_returncode()
     rec=read(receipt)
     assert rec['exit']==0 and any('Completed routing consistency check' in x for x in rec['metrics']),receipt
     if phase=='qual':

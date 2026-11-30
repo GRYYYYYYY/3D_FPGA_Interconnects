@@ -6,12 +6,13 @@ import time
 from run_native import here
 
 def reread():
-    failure=json.loads((here/'evidence/lstm_stock_failure.json').read_text())
+    manifest=sys.argv[1] if len(sys.argv)>1 else 'lstm_stock_failure.json'
+    failure=json.loads((here/'evidence'/manifest).read_text())
     pending=set()
     for archived in failure['excluded_runs']:
         directory=(here/'runs'/archived).parent
         if (directory/'readback/receipt.json').is_file():
-            pending.add(here/'runs/formal/lstm/1'/directory.name)
+            pending.add(here/'runs/formal/lstm'/str(failure['failed_repeat'])/directory.name)
     while pending:
         for path in list(pending):
             if not (path/'receipt.json').is_file():

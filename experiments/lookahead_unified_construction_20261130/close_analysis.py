@@ -4,7 +4,7 @@ from summarize_matrix import analyze,write_csv
 from collections import defaultdict
 import json,statistics,re
 def read(path):return json.loads(path.read_text())
-def close():
+def formal():
     raw,paired,summary=analyze();s=read(here/'selection.json')
     na=read(here/'BASELINE_MANIFEST.json')['native_arm']
     scope=['gemm','bnn','lstm','density3','density12']
@@ -33,6 +33,10 @@ def close():
                     construction_ratio=r['construction_s']/f['construction_s'],process_ratio=r['process_s']/f['process_s'],
                     full_qor=gates[case,arm,i] and gates[case,s['mapped'],i]))
     write_csv('strong_comparisons.csv',comparisons)
+    return raw,paired,s
+
+def close():
+    raw,paired,s=formal()
     capacity=[]
     for size in (4,16,40):
         for arm in ('generic','GPU_M2'):

@@ -14,7 +14,7 @@ def segments(file):
     file.seek(offset)
     return [struct.unpack('<IIQQQQQQ',file.read(size)) for _ in range(count)]
 
-def inspect(directory):
+def inspect(directory,report='lstm_stock_core.json'):
     core,=directory.glob('core.*')
     regs=[]
     maps=[]
@@ -52,7 +52,7 @@ def inspect(directory):
     record=dict(core_path=str(core),core_sha256=sha(core),bytes=core.stat().st_size,signal=sig,threads=len(regs),
                 mapped_object=path,object_sha256=sha(object_file),instruction_vaddr=hex(symbol_addr),symbol=resolved.strip(),
                 boundary='Faulting instruction only. A causal data race or source line requires additional evidence.')
-    (here/'evidence/lstm_stock_core.json').write_text(json.dumps(record,indent=2)+'\n')
+    (here/'evidence'/report).write_text(json.dumps(record,indent=2)+'\n')
     print(resolved)
 if __name__=='__main__':
     inspect(here/'runs/failed_blocks/lstm-1130-a/lstm/1/stock')

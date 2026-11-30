@@ -38,6 +38,7 @@ elif case=='capacity':
     from batch_profile import execute
     execute()
 else:
+    os.environ['LA_SOFTWARE_ATTEMPT']=attempt
     from matrix import execute
     which, first, last = case.split('-')
     for repeat in range(int(first),int(last)+1):
