@@ -62,8 +62,12 @@ def main():
         raise RuntimeError('inconsistent cumulative allocation receipt')
     completed={j['name']:j for j in ledger}
     for case,attempt in [('dev','dev-1130-b'),('bnn-0-2','bnn-1130-a'),('gemm-0-1','gemm01-1130-a'),
-        ('gemm-2-2','gemm2-1130-a'),('lstm-0-2','lstm-1130-a'),('density3-0-2','density3-1130-a'),('density12-0-2','density12-1130-a')]:
+        ('gemm-2-2','gemm2-1130-a'),('lstm-0-2','lstm-1130-a'),('lstm-1-2','lstm12-1130-b'),('density3-0-2','density3-1130-a'),('density12-0-2','density12-1130-a')]:
         if 'la-unified-'+attempt in completed:
+            if attempt=='lstm-1130-a' and completed['la-unified-'+attempt]['status']=='job_failed':
+                failure=here/'runs/failed_blocks'/attempt/'lstm/1/stock/receipt.json'
+                assert json.loads(failure.read_text())['exit']==-11
+                continue
             if not (here/'runs/workers'/attempt/'done.json').exists():
                 raise RuntimeError('previously charged block incomplete: '+attempt)
             continue

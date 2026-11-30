@@ -13,6 +13,16 @@ def export():
             fields=[k for k in rows.fieldnames if k!='host' and not k.endswith('_sha256')]
             writer=csv.DictWriter(out,fieldnames=fields,extrasaction='ignore',lineterminator='\n');writer.writeheader()
             writer.writerows(rows)
+    matched_phases=[]
+    with (here/'phase_breakdown.csv').open() as f:
+        for row in csv.DictReader(f):
+            fields=row['invocation'].split('/')
+            if len(fields)!=4 or fields[0]!='formal' or fields[1] not in ('gemm','bnn','lstm') or fields[3]!='alt_cuda':
+                continue
+            matched_phases.append(dict(case=fields[1],repeat=int(fields[2]),build_s=float(row['construction_s']),
+                                       **{k:float(row[k]) for k in ('conversion_s','prepare_s','resident_s')}))
+    assert len(matched_phases)==9
+    (dest/'data/matched_dense_phases.json').write_text(json.dumps(matched_phases,indent=2)+'\n')
     subprocess.run(['python3','construction_figures.py'],cwd=dest,check=True)
     subprocess.run(['python3','publish_results.py'],cwd=dest,check=True)
     paper=dest/'sections/native_results.tex';s=paper.read_text()

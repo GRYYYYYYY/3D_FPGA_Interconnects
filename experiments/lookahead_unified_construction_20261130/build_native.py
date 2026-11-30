@@ -4,7 +4,7 @@ import hashlib,json,shutil,subprocess,sys
 here=Path(__file__).resolve().parent
 repo=here.parents[1]
 src=repo/'accel/lookahead/gemm_bnn_native_completion/source'
-old=next(repo.parent.glob('3D_FPGA_Interconnects_R6_1/results/*/native_build/commands.json'))
+old=repo.parent/'3D_FPGA_Interconnects_R6_1/results/lookahead_accel_round6_1_20261109T160000Z/native_build/commands.json'
 timed=repo.parent/'3D_FPGA_Interconnects_EXPERIMENT_V3/experiments/dac2027_unified_v3/build/candidate'
 profile='--profile' in sys.argv[1:]
 build=here/'build'

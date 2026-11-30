@@ -26,3 +26,5 @@ The independent BNN native separable diagnostic exceeded both +5% QoR thresholds
 - paper_status: independent working manuscript. The complete fallback is a9a2b1c2598a9b779ac539e6e53a18af55794d49.
 - fpga_status: original user pause retained.
 - whole_task_complete: false
+
+LSTM recovery checkpoint on 30 November. Repeat 0 passed all eight independent route rereads. On repeat 1 the native Stock constructor returned in 61.755 s and wrote the expected map, followed by SIGSEGV in parallel routing. The core's program counter resolves to RouteTree::add_subtree_from_heap. The binary carries no matching source-line information for this instruction. Seven successful arms from the incomplete repeat are retained outside the comparison. The recovery worker replays the entire second block and runs the third at the same parameters. Its resource charge is separate from the failed worker.

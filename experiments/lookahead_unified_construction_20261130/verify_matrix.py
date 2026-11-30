@@ -22,7 +22,10 @@ def verify():
         if env['case'] in ('dev', 'capacity'):
             continue
         case, first, last = env['case'].split('-')
-        for i in range(int(first), int(last)+1):
+        repeats=range(int(first), int(last)+1)
+        if p.parent.name=='lstm-1130-a':
+            repeats=read(here/'evidence/lstm_stock_failure.json')['accepted_repeats']
+        for i in repeats:
             workers[case, i] = env
     digests, blocks = {}, {}
     direct = inherited = 0

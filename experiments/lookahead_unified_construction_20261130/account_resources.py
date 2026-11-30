@@ -18,13 +18,18 @@ def account():
         formal_s=0
         if block not in ('dev','capacity'):
             case,first,last=block.split('-')
-            for repeat in range(int(first),int(last)+1):
+            repeats=range(int(first),int(last)+1)
+            if attempt=='lstm-1130-a':
+                repeats=read(here/'evidence/lstm_stock_failure.json')['accepted_repeats']
+            for repeat in repeats:
                 formal_s+=sum(read(p)['process_ns']*1e-9 for p in (here/'runs/formal'/case/str(repeat)).glob('*/receipt.json'))
+        abandoned_s=sum(read(p)['process_ns']*1e-9 for p in (here/'runs/failed_blocks'/attempt).glob('*/*/*/receipt.json'))
         observed=float(job['running_time_ms'])/1000
         reserve=job['conservative_allocated_s']-observed
         rows.append(dict(attempt=attempt,job_id=job['job_id'],block=block,terminal=job['status'],
                          platform_runtime_s=observed,formal_process_s=formal_s,
-                         setup_qualification_diagnostics_and_gaps_s=observed-formal_s,
+                         excluded_incomplete_block_process_s=abandoned_s,
+                         setup_qualification_diagnostics_and_gaps_s=observed-formal_s-abandoned_s,
                          extra_conservative_charge_s=reserve,charged_upper_s=job['conservative_allocated_s']))
     upper=sum(row['charged_upper_s'] for row in rows)
     assert upper==ledger['allocated_upper_s'] and upper<=43200
