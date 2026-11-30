@@ -35,7 +35,7 @@ def render():
             if not arm or (case,arm) not in times:cells.append('--');continue
             cells.append(f'{avg(case,arm,0):.2f} / {avg(case,arm,1):.2f}')
         lines.append(' & '.join([label,*cells]))
-    main=table('Mean native construction / process seconds over three fresh processes per cell. D3 and D12 are vertical-density holdouts.','main','lrrrrr','Arm & GEMM & BNN & LSTM & D3 & D12',lines)
+    main=table('Mean Lookahead Construction Time / End-to-End Process Time (seconds) over three fresh processes per cell. D3 and D12 are vertical-density holdouts.','main','lrrrrr','Arm & GEMM & BNN & LSTM & D3 & D12',lines)
     write('tables/construction_main.tex',main)
     write('tables/qor_bounds.tex',table('Worst changes across the three paired routes of the mapped GPU relative to Stock. Each route passed independent FULL and STA reread.','bounds','lrrrrr',
             'Metric & GEMM & BNN & LSTM & D3 & D12',[' & '.join([label,*[f"{max(float(r[k]) for r in pairs if r['case']==case and r['arm']==final):+.2f}"+r'\%' for case in order]]) for label,k in [('CPD','cpd_delta_pct'),('Wirelength','wl_delta_pct')]]))
@@ -53,14 +53,14 @@ def render():
 \input{figures/gpu_arms}
 '''
     content+=f'BNN development selected the {label} GPU representation by mean cold construction time. Across GEMM, BNN and LSTM, construction speedups over the fastest measured generic choice were '+', '.join(f'${x:.2f}\\times$' for x in gains[:3])+'. '
-    content+='The corresponding D3 and D12 ratios were '+ ' and '.join(f'${x:.2f}\\times$' for x in gains[3:])+'. The denominator is a per-input conservative comparison bound. '
+    content+='The corresponding D3 and D12 ratios were '+ ' and '.join(f'${x:.2f}\\times$' for x in gains[3:])+'. We select the general implementation by its three-run mean on each input, then divide its time by the geometric time within each repeat and average the three ratios. '
     content+='The deployable general backend selected on BNN was '+{'alt_cuda':'dense','generic':'frontier'}[select['deployable_generic']]+'. '
     content+='Stock-to-mapped process speedups across the three original inputs were '+', '.join(f'${x:.2f}\\times$' for x in proc[:3])+'. '
     cpu_gains=[speed(c,min(('alt_cpu','M1','M2'),key=lambda a:avg(c,a,0)),final,0) for c in order[:3]]
     content+='Against the fastest same-rule CPU representation on each original input, the corresponding construction ratios were '+', '.join(f'${x:.2f}\\times$' for x in cpu_gains)+'. '
     process_relative=[speed(c,strongest[c],final,1) for c in order]
     content+=f'Paired end-to-end ratios relative to the strongest general GPU ranged from ${min(process_relative):.3f}\\times$ to ${max(process_relative):.3f}\\times$. '
-    content+=f'With the remaining stages fixed, eliminating construction entirely from the mapped process gives a largest mean bound of ${max(share):.2f}\\times$ additional process speedup across the five inputs.\n'
+    content+=f'With the remaining stages fixed, eliminating construction entirely from the mapped process yields a maximum mean bound of ${max(share):.2f}\\times$ additional process speedup across the five inputs.\n'
     content+=r'\input{tables/qor_bounds}'+'\n'
     capacity=list(csv.DictReader((data/'batch_capacity.csv').open()))
     def measured(size,arm):
@@ -71,7 +71,7 @@ def render():
     content+=r'\subsection{In-flight storage and time}'+ '\n'+r'\input{figures/bounded_memory}'+'\n'
     geometry={int(r['batch']):r for r in capacity if r['arm']=='GPU_M2'}
     content+=f"Reducing the batch limit from 40 to four changes sampled geometric GPU memory from {measured(40,'GPU_M2'):.2f} to {measured(4,'GPU_M2'):.2f} GiB above idle. "
-    content+=f"The corresponding complete builds take {float(geometry[40]['construction_s']):.2f} and {float(geometry[4]['construction_s']):.2f} s in the identity-checked capacity diagnostic. "
+    content+=f"The corresponding complete builds take {float(geometry[40]['construction_s']):.2f} and {float(geometry[4]['construction_s']):.2f} s with capture disabled in separate native processes. Each batch limit also reproduced all 40 sample arrays and the final map in its memory diagnostic. "
     content+="The shared input graph is transferred again for each batch. Both the generic and geometric implementations receive the same batch limit. Samples are measured at 100 ms intervals and can miss a short peak. All tested tasks fit on one H100 at full concurrency.\n"
     write('sections/matched_results.tex',content)
     return dict(strongest=strongest,domain_speedup=gains,process_speedup=proc,process_bound=share)

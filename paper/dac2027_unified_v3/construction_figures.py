@@ -24,10 +24,15 @@ def bars(name,labels,groups,values,caption,ylabel,stacked=False,errors=None):
     text+=[r'\end{axis}\end{tikzpicture}',r'\caption{'+caption+r'}\label{fig:'+name+'}',r'\end{figure}']
     write('figures/'+name+'.tex','\n'.join(text))
 def phases():
-    raw=json.loads((data/'baseline_phases.json').read_text()); cols=[]
+    path=data/'matched_dense_phases.json'
+    matched=path.exists()
+    if not matched:
+        path=data/'baseline_phases.json'
+    raw=json.loads(path.read_text()); cols=[]
     for case in ['gemm','bnn','lstm']:
         r=[[float(x[k]) for k in ('conversion_s','prepare_s','resident_s','build_s')] for x in raw if x['case']==case]
         cols.append([statistics.mean(col) for col in zip(*[v[:3]+[v[3]-sum(v[:3])] for v in r])])
+    cohort='in the matched comparison' if matched else 'in the archived profiling cohort'
     bars('cold_phases',['GEMM','BNN','LSTM'],['Convert','Prepare','Search','Other'],list(zip(*cols)),
-         'Original dense GPU construction. Each stack uses exclusive intervals from the same native invocation. Other includes readback, release, merge and native finalization.','Seconds',True)
+         f'Original dense GPU construction {cohort}. Each stack averages exclusive intervals computed within individual native invocations. Other includes readback, release, merge and native finalization.','Seconds',True)
 if __name__=='__main__':phases()
