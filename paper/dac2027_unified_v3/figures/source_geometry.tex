@@ -15,5 +15,23 @@ Wire & Pin & Cell key $(\ell_t,\Delta x,\Delta y)$\\\midrule
 $a$: INC $[1,3]$ & $p=(6,3,\ell_t)$ & $(\ell_t,2,2)$\\
 $b$: INC $[3,5]$ & same pin & $(\ell_t,1,0)$\\\bottomrule
 \end{tabular}}
-\caption{Two directed wires and one input pin. An orthogonal turn for $a$ reduces the along-wire distance by one segment. The pin is adjacent to the channel of $b$. A shared description of the pin suffices; each source still contributes to its own cell.}\label{fig:source_geometry}
+
+\smallskip
+\begin{tikzpicture}[x=1cm,y=1cm,>=Stealth,font=\scriptsize,
+  stage/.style={draw,rounded corners=1pt,align=center,inner sep=3pt}]
+\node[stage] (a) at (0,0) {Private wave $a$\\snapshot, commit};
+\node[stage] (b) at (0,-.8) {Private wave $b$\\snapshot, commit};
+\node[stage,fill=gray!8] (p) at (2.65,.52) {Shared pin $p$};
+\node (fa) at (2.65,-.06) {$\phi(a,p)$};
+\node (fb) at (2.65,-.8) {$\phi(b,p)$};
+\node (oa) at (4.6,-.06) {$R_a[\ell_t,2,2]$};
+\node (ob) at (4.6,-.8) {$R_b[\ell_t,1,0]$};
+\draw[->] (a.east) -- node[above]{close} (fa.west);
+\draw[->] (b.east) -- node[above]{close} (fb.west);
+\draw[->] (p.south) -- (fa.north);
+\draw[->] (p.south east) -- ++(.12,-.12) |- (fb.north east);
+\draw[->] (fa.east) -- (oa.west);
+\draw[->] (fb.east) -- (ob.west);
+\end{tikzpicture}
+\caption{The two sources share pin geometry. A turn for $a$ reduces the along-wire distance by one segment, and the pin is adjacent to the channel of $b$. When each private bucket closes, its committed pair updates its source-relative cell.}\label{fig:source_geometry}
 \end{figure}

@@ -12,7 +12,7 @@ def bars(name,labels,groups,values,caption,ylabel,stacked=False,errors=None):
           r',bar width='+('12pt' if stacked else '7pt')+r',ymin=0,axis lines*=left,enlarge x limits=.24,'+
           'symbolic x coords={'+','.join(labels)+'},xtick=data,ylabel={'+ylabel+
           r'},tick label style={font=\scriptsize},label style={font=\scriptsize},'+
-          r'legend style={font=\scriptsize,draw=none,at={(0.5,1.04)},anchor=south},legend columns=3]']
+          r'area legend,legend style={font=\scriptsize,draw=none,at={(0.5,1.04)},anchor=south},legend columns=3]']
     for k,(g,vs) in enumerate(zip(groups,values)):
         coords=' '.join('(%s,%.5f)'%(x,y) for x,y in zip(labels,vs))
         options='fill='+styles[k]+',draw=none'

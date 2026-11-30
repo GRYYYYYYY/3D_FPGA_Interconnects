@@ -52,6 +52,7 @@ def render():
 \input{tables/construction_main}
 \input{figures/gpu_arms}
 '''
+    content+=r'Table~\ref{tab:main} pairs complete native times on each input. Figure~\ref{fig:gpu_arms} holds the traversal fixed between the three frontier bars. '
     content+=f'BNN development selected the {label} GPU representation by mean cold construction time. Across GEMM, BNN and LSTM, construction speedups over the fastest measured generic choice were '+', '.join(f'${x:.2f}\\times$' for x in gains[:3])+'. '
     content+='The corresponding D3 and D12 ratios were '+ ' and '.join(f'${x:.2f}\\times$' for x in gains[3:])+'. We select the general implementation by its three-run mean on each input, then divide its time by the geometric time within each repeat and average the three ratios. '
     content+='The deployable general backend selected on BNN was '+{'alt_cuda':'dense','generic':'frontier'}[select['deployable_generic']]+'. '
@@ -60,8 +61,19 @@ def render():
     content+='Against the fastest same-rule CPU representation on each original input, the corresponding construction ratios were '+', '.join(f'${x:.2f}\\times$' for x in cpu_gains)+'. '
     process_relative=[speed(c,strongest[c],final,1) for c in order]
     content+=f'Paired end-to-end ratios relative to the strongest general GPU ranged from ${min(process_relative):.3f}\\times$ to ${max(process_relative):.3f}\\times$. '
-    content+=f'With the remaining stages fixed, eliminating construction entirely from the mapped process yields a maximum mean bound of ${max(share):.2f}\\times$ additional process speedup across the five inputs.\n'
+    content+=f'With the remaining stages fixed, eliminating construction entirely from the mapped process would give at most ${max(share[:3]):.2f}\\times$ on the original circuits and ${max(share[3:]):.2f}\\times$ on the architecture holdouts.\n'
+    mapped_quality=[r for r in pairs if r['arm']==final]
+    worst_wire=max(float(r['wl_delta_pct']) for r in mapped_quality)
+    content+=r'Table~\ref{tab:bounds} reports the largest paired QoR change on each input. '
+    content+=f'The maximum wirelength increase was {worst_wire:.3f}'+r'\%. '
+    if all(float(r['cpd_delta_pct'])==0 for r in mapped_quality):
+        content+='CPD was unchanged at the reported precision. '
+    content=content.rstrip()+'\n'
     content+=r'\input{tables/qor_bounds}'+'\n'
+    result=dict(strongest=strongest,domain_speedup=gains,process_speedup=proc,process_bound=share)
+    if not (data/'batch_capacity.csv').exists():
+        write('sections/matched_results.tex',content)
+        return result
     capacity=list(csv.DictReader((data/'batch_capacity.csv').open()))
     def measured(size,arm):
         r=next(r for r in capacity if r['arm']==arm and int(r['batch'])==size)
@@ -69,10 +81,23 @@ def render():
     bars('bounded_memory',['4','16','40'],['Frontier','Geometry'],[[measured(b,a) for b in (4,16,40)] for a in ('generic','GPU_M2')],
          'BNN sampled GPU memory above the initial device occupancy. The x-axis gives the maximum number of in-flight sources. Each point completes all 40 native samples.','GiB')
     content+=r'\subsection{In-flight storage and time}'+ '\n'+r'\input{figures/bounded_memory}'+'\n'
+    full=list(csv.DictReader((data/'full_size_memory.csv').open()))
+    occupancy={(r['case'],r['arm']):float(r['additional_mib'])/1024 for r in full}
+    memory_lines=[r'\begin{table}[t]\centering',r'\caption{Full-batch GPU occupancy (GiB above idle, sampled at 100 ms).}\label{tab:memory}',
+                  r'\begin{tabular}{lrr}\toprule',r'Traversal and mapping & BNN & GEMM\\\midrule']
+    for arm,title in [('alt_cuda','Dense sweep'),('generic','General frontier'),('GPU_M1','Compact frontier'),('GPU_M2','Geometric frontier')]:
+        memory_lines.append(f"{title} & {occupancy['bnn',arm]:.2f} & {occupancy['gemm',arm]:.2f}"+r'\\')
+    memory_lines.append(r'\bottomrule\end{tabular}\end{table}')
+    write('tables/full_size_memory.tex','\n'.join(memory_lines))
+    content+=r'\input{tables/full_size_memory}'+'\n'
+    content+=r'Table~\ref{tab:memory} shows that geometry uses less memory than the general frontier at full concurrency. The dense sweep uses the least memory on both graphs. Figure~\ref{fig:bounded_memory} varies the number of simultaneous sources while each run still completes the native task. '
     geometry={int(r['batch']):r for r in capacity if r['arm']=='GPU_M2'}
     content+=f"Reducing the batch limit from 40 to four changes sampled geometric GPU memory from {measured(40,'GPU_M2'):.2f} to {measured(4,'GPU_M2'):.2f} GiB above idle. "
     content+=f"The corresponding complete builds take {float(geometry[40]['construction_s']):.2f} and {float(geometry[4]['construction_s']):.2f} s with capture disabled in separate native processes. Each batch limit also reproduced all 40 sample arrays and the final map in its memory diagnostic. "
-    content+="The shared input graph is transferred again for each batch. Both the generic and geometric implementations receive the same batch limit. Samples are measured at 100 ms intervals and can miss a short peak. All tested tasks fit on one H100 at full concurrency.\n"
+    content+="The shared input graph is transferred again for each batch. Both the generic and geometric implementations receive the same batch limit. Device occupancy is sampled every 100 ms and can miss a short peak. All tested tasks fit on one H100 at full concurrency.\n"
+    rss=[max(int(r['peak_rss_kib']) for r in raw if r['case']==c and r['arm']==final)/2**20 for c in ('bnn','gemm')]
+    content+=f'The maximum host RSS of the complete geometric process was {rss[0]:.2f} GiB on BNN and {rss[1]:.2f} GiB on GEMM. '
+    content+=f"On BNN the geometric backend transferred {float(geometry[4]['total_h2d'])/1e9:.2f} GB at four in-flight sources and {float(geometry[40]['total_h2d'])/1e9:.2f} GB at 40. These are successful host-to-device payloads.\n"
     write('sections/matched_results.tex',content)
-    return dict(strongest=strongest,domain_speedup=gains,process_speedup=proc,process_bound=share)
+    return result
 if __name__=='__main__':print(render())
