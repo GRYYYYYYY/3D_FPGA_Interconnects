@@ -71,6 +71,36 @@ def render(attempt):
         values=[' → '.join(f'{v:.3f}' for v in col) for col in (gpu,rss,h2d)]
         lines.append('| '+c+' | '+' | '.join(values+[cmp])+' |')
     lines.extend(['','五个配对是同一个输入的进程重复。B3/B2 的遍历比较仅适用于几何表示，不能从这一列推导完整的表示与遍历交互项。D3 和 D12 共享电路。主机构建 RSS 涵盖全路由进程，分配请求字节与设备占用采样的范围不同。',''])
+    graphs = {row['case']: row for row in table(HERE/'audit/native_graphs.csv')}
+    resources = []
+    lines.extend(['', '## 完整路由进程与源表规模', '',
+                  'End-to-End Process Time 包含图读取、构建、路由和分析。每项比值先在同一重复块内计算，独立回读在测量之外。', '',
+                  '| 输入 | RR nodes | IPIN 数 | 逐源不同目标格数之和 | B1 进程秒 | B2 进程秒 | 配对进程 B1/B2 均值 ± SD |',
+                  '|---|---:|---:|---:|---:|---:|---:|'])
+    for case in CASES:
+        graph = graphs[case]
+        compact = {r['rep']: float(r['process_s']) for r in groups[case, 'B1']}
+        geometric = {r['rep']: float(r['process_s']) for r in groups[case, 'B2']}
+        proc_ratios = [compact[i] / geometric[i] for i in sorted(compact)]
+        lines.append(f"| {case} | {graph['nodes']} | {graph['ipins']} | {graph['distinct_cells_sum']} | {mean(compact.values()):.3f} | {mean(geometric.values()):.3f} | {mean(proc_ratios):.4f} ± {stdev(proc_ratios):.4f} |")
+        for row in summary:
+            if row['case'] != case:
+                continue
+            mapping = row['index_s'] + row['source_map_s']
+            preparation = sum(row[k] for k in ('host_result_alloc_init_s', 'device_alloc_s', 'h2d_s', 'other_prepare_s'))
+            finalize = sum(row[k] for k in ('read_decode_s', 'release_s', 'merge_s', 'group_write_fill_s', 'post_wire_s'))
+            accounted = sum((row['graph_s'], mapping, row['count_s'], preparation, row['search_s'], finalize, row['other_native_s']))
+            if abs(accounted - row['construction_s']) > 1e-6:
+                raise ValueError(('stage account differs from measured construction', case, row['arm']))
+            resources.append(dict(**graph, arm=row['arm'], graph_s=row['graph_s'], mapping_s=mapping,
+                                  counting_s=row['count_s'], preparation_s=preparation, search_s=row['search_s'],
+                                  output_release_finalize_s=finalize, other_native_s=row['other_native_s'],
+                                  construction_s=row['construction_s'], process_s=row['process_s'],
+                                  requested_device_bytes=row['requested_device_bytes'],
+                                  peak_device_delta_mib=row['peak_gpu_mib'] - row['initial_gpu_mib'],
+                                  peak_host_rss_kib=row['peak_host_rss_kib'], h2d_bytes=row['h2d_bytes']))
+    write_table(result/'graph_phase_resources.csv',resources)
+    lines.extend(['', 'graph_phase_resources.csv 把每份真实图的结构与同一臂的构建阶段、设备分配请求、采样占用、传输字节和 RSS 逐行对应。各阶段按墙钟相加闭合，准备列包含分配和传输，余项保留未单独计时的原生操作。每次均为 40 个源，当前对照不能识别独立的源数量效应。', ''])
     terminal=read(HERE/'audit'/f'{attempt}-terminal.json')
     timeline=terminal['timeline']
     runtime=float(terminal['running_time_ms'])/3600000
