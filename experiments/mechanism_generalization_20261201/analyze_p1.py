@@ -8,7 +8,7 @@ import statistics
 from evidence import HERE, read, write_table
 from reread import ensure
 
-def extract(receipt):
+def extract(receipt, expected_samples=40):
     metrics=receipt['metrics']
     def lines(tag):
         return [s for s in metrics if s.startswith(tag+' ')]
@@ -22,7 +22,7 @@ def extract(receipt):
     graph=fields('LA_PREPARATION')
     counting=fields('LA_TARGETS')['count_s']
     mem=fields('LA_FRONTIER') or fields('LA_DENSE')
-    if not receipt['ok'] or live['samples']!=40 or live['contexts']!=8:
+    if not receipt['ok'] or live['samples']!=expected_samples or live['contexts']!=8:
         raise ValueError('unqualified process')
     phases=dict(graph_s=graph['csr_s'],index_s=host['index_s'],source_map_s=host['source_map_s'],
                 host_result_alloc_init_s=host['result_alloc_init_s'],count_s=counting,
