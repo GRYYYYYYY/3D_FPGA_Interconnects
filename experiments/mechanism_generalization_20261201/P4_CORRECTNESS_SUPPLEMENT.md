@@ -11,3 +11,5 @@
 | Stock、路线和 STA | Hecate 的 fixed-rule map 与 Stock 摘要不同，L1 在该输入上相同。CPU 观察程序两臂均通过独立 Stock FULL/STA。Stock 日志在 Hecate 和 L1 分别报告 380 和 51243 个无扇入 CHANZ；程序继续并完成合法路线和 STA。这些图含无扇入资源，应在解释覆盖面时保留该条件 |
 
 参考检查的二进制摘要、八条分批/摘要和架构绑定见 [验证记录](cross_arch_resource_20261201/)。
+
+P2 两份图各有十次 GPU 正式运行。每次原生结果缓冲与 fixed-rule CPU 全数组逐字节相同，另逐格验证 missing mask；最终 map 一致。独立 Stock FULL 复核路由并重算 CPD 和线长，全部与对应 GPU 进程一致且最终 overuse 为零。[20 条逐次原始记录](results/p2-h100-1201-c-raw.zip)
