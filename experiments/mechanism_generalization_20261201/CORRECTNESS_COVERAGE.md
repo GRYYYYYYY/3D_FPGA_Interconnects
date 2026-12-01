@@ -14,3 +14,7 @@
 4. 下游 STA 核对独立回读的 CPD 和线长，对 Stock 的 +5% 是质量界。通过质量界和字节等价是不同的要求。
 
 新 CPU 探针的 ABI 选择失败和恢复记录见 audit/CPU_PROBE.md。当前为证据审计矩阵；新的 GPU 配置只在取得对应资格、正式路由和独立 FULL/STA 后登记。
+
+## P1 实测覆盖
+
+五个输入各通过四臂有序 sample-array 和 native map 资格；正式 100 个进程及 15 个生产库交叉进程均通过原生 FULL 和独立 Stock FULL/STA。每条路线摘要、独立 CPD 和线长见 [逐路线核验](results/p1-1201-b/full_sta.csv)。与各自历史 Stock 三次中位数比较，CPD 变化均为 0%，线长变化范围为 −0.094% 至 +0.153%。固定规则样本与 map 一致，重复路由仍可产生不同线长。Stock map 一致性须另行证明。
