@@ -18,3 +18,5 @@
 ## P1 实测覆盖
 
 五个输入各通过四臂有序 sample-array 和 native map 资格；正式 100 个进程及 15 个生产库交叉进程均通过原生 FULL 和独立 Stock FULL/STA。每条路线摘要、独立 CPD 和线长见 [逐路线核验](results/p1-1201-b/full_sta.csv)。与各自历史 Stock 三次中位数比较，CPD 变化均为 0%，线长变化范围为 −0.094% 至 +0.153%。固定规则样本与 map 一致，重复路由仍可产生不同线长。Stock map 一致性须另行证明。
+
+P2 的两个 diffeq 架构各有 Stock、规范 CPU、Compact、Geometric 四个资格进程和十个正式进程。28 条路线均通过独立 FULL/STA 和最终零 overuse。Compact/Geometric 的有序样本及最终 map 在两图均与规范参考相同。Hecate 上 Stock map 与规范 map 的 SHA 不同，L1 上两者 SHA 相同。实例上的相等仅描述该输入。逐条摘要和 readback 位于 [P2 原始记录](results/p2-cpu/raw.zip)。
