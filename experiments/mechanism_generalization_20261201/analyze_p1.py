@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import statistics
 from evidence import HERE, read, write_table
+from reread import ensure
 
 def extract(receipt):
     metrics=receipt['metrics']
@@ -53,7 +54,7 @@ def summarize(out):
                 q=read(casepath/'qual/0'/arm/'receipt.json')
                 path=casepath/'primary'/str(rep)/arm
                 r=read(path/'receipt.json')
-                rr=read(path/'readback/receipt.json')
+                rr=ensure(path)
                 if not (q['samples_equal'] and q['map_equal'] and rr['full'] and rr['exit']==0 and r['map']==q['map'] and float(r['cpd'][0])==float(rr['cpd']) and int(r['wirelength'][0])==rr['wirelength']):
                     raise ValueError(('qualification/readback',path))
                 if r['gpu']!=environment['gpu'].split(',')[0] or r['host']!=environment['host'] or r['cpus']!=environment['cpus']:

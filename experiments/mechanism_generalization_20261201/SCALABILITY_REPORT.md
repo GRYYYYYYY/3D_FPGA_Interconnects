@@ -1,0 +1,7 @@
+# 规模和并发证据范围
+
+真实图的结构计数由 audit_graphs.py 核验。历史 GPU 三臂只有 GEMM、BNN 满并发有正式配对，两个样本点不足以区分图大小、IPIN 密度、拓扑、代价面和电路的影响。两份卷积电路图提供受控的垂直密度差异，但没有历史正式 GPU Compact 时间。全五图均为完整原生输入，此处未通过复制节点或缩减样本来扩充规模范围。
+
+冻结的 BNN/GEMM 满并发设备显存见旧 full_size_memory.csv；各臂请求的设备图、搜索状态、源映射、队列、输出字节见 storage_ledger.csv。历史观测支持在同一 frontier 上减少占用；旧 dense traversal 的峰值在两图上都更低。完整主机 RSS 未见随 GPU Compact→Geometric 一致下降。不能以映射描述符的渐近大小代表全进程峰值。
+
+并发和 RRG 大小须分别控制。有限批处理现有观测详见 BATCH_MEMORY_REPORT.md。P1 完成后才能确定本轮新增规模证据；当前不拟合规模律或提出部署阈值。

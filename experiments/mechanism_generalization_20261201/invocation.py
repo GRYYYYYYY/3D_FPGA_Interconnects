@@ -54,7 +54,21 @@ def run(case,arm,phase,out):
         try:
             start=time.monotonic_ns()
             proc=subprocess.Popen(cmd,cwd=out,env=proc_env,stdout=log,stderr=subprocess.STDOUT)
-            _,status,usage=os.wait4(proc.pid,0)
+            if phase=='qual':
+                loaded=set()
+                while True:
+                    pid,status,usage=os.wait4(proc.pid,os.WNOHANG)
+                    if pid:break
+                    try:
+                        for line in Path(f'/proc/{proc.pid}/maps').read_text().splitlines():
+                            path=line.split()[-1]
+                            if path==str(backend) or path==cmd[0]: loaded.add(path)
+                    except FileNotFoundError:
+                        pass
+                    time.sleep(.1)
+                rec['observed_loaded_paths']=sorted(loaded)
+            else:
+                _,status,usage=os.wait4(proc.pid,0)
             proc.returncode=os.waitstatus_to_exitcode(status)
             rec.update(exit=proc.returncode,process_ns=time.monotonic_ns()-start,peak_host_rss_kib=usage.ru_maxrss)
         finally:
@@ -73,6 +87,8 @@ def run(case,arm,phase,out):
     rec['wirelength']=re.findall(r'Total wirelength:\s*(\d+)',logs)[-1:]
     rec['ok']=not rec['exit'] and rec['map_equal'] and rec.get('samples_equal',True) and rec['native_full'] and bool(rec['cpd'] and rec['wirelength'])
     (out/'receipt.json').write_text(json.dumps(rec,indent=2)+'\n')
+    if phase=='qual' and set(rec['observed_loaded_paths'])!={cmd[0],str(backend)}:
+        raise RuntimeError(f'loader binding failed, see {out}')
     if not rec['ok']:
         raise RuntimeError(f'failed native invocation, see {out}')
 if __name__=='__main__':

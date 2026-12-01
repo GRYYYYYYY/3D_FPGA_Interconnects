@@ -4,7 +4,9 @@ import json
 import subprocess
 import sys
 from pathlib import Path
-from evidence import OLD, digest, read
+from evidence import OLD, WORK, digest, read
+sys.path.insert(0,str(WORK/'scripts'))
+from report_native_joint import log_evidence
 
 def ensure(path):
     r=read(path/'receipt.json')
@@ -15,6 +17,8 @@ def ensure(path):
     result=read(rr)
     assert result['exit']==0 and result['full'] and result['route']==digest(path/'routed.route')
     assert result['cpd']==float(r['cpd'][0]) and result['wirelength']==int(r['wirelength'][0])
+    if log_evidence(path)['last_observed_overused_nodes']!=0:
+        raise ValueError(('native routing overuse',path))
     return result
 if __name__=='__main__':
     args=argparse.ArgumentParser()

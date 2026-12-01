@@ -1,0 +1,16 @@
+# 正确性覆盖和证据等级
+
+| 检查 | 已有可定位证据 | 尚未覆盖 |
+|---|---|---|
+| CHANX、CHANY、CHANZ，INC/DEC、边界、象限、目标层 | 旧 mapping_test.cpp 的定向例；小图测试与原生 qual 中对每一 source-node 的 LA_CHECK_MAPPING；samples.json 的原序源字段、reached_layers.json 的各层结果 | 合法三层图；不能从两层推出三层 |
+| 重复 cell、缺失/不可达目标 | mapping_test.cpp 对同一 cell 的只计一次与参考，reference_test.cpp 的缺失哨兵与无效边前缀；完整 CPU 样本数组含缺失位置 | 新架构仍需独立 CPU 输出 |
+| 同桶重开、pending 迁移、过期项、等 delay tie、整对归并 | reference.hpp/reference_test.cpp 的规范状态差分与定向图；check_device_waves.hpp、旧 dense_mapped_build/device_tests.txt | 新 GPU 资格须绑定本轮运行的库 |
+| 原序归并和最终化 | 每个资格样本按 native source ordinal 对齐，独立比对最终 map 摘要；归并时保持原生组/ordinal | 不能把合并后 map 身份当成样本检查 |
+| 不同在途数 | 旧 BNN General/Geometric 的 4、16、40 资格，与完整 CPU 样本和 map 相符 | Compact 的多批身份与 1/2/8 配置 |
+
+1. 固定规则 CPU/GPU 等价由完整有序样本和最终 map 验证。B3 历史资格只有 BNN；其他输入须独立通过。
+2. 原生 Stock 等价仅在满足原生访问、并列处理和有序写入条件的 STRICT 调度核对 Stock map 时成立。固定 FP32 波次没有普遍 Stock 字节身份主张。
+3. 路线合法性使用独立 Stock FULL，绑定 route 摘要与零 overuse。102 次冻结正式观测均有回读。
+4. 下游 STA 核对独立回读的 CPD 和线长，对 Stock 的 +5% 是质量界。通过质量界和字节等价是不同的要求。
+
+新 CPU 探针的 ABI 选择失败和恢复记录见 audit/CPU_PROBE.md。当前为证据审计矩阵；新的 GPU 配置只在取得对应资格、正式路由和独立 FULL/STA 后登记。
