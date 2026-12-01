@@ -58,12 +58,20 @@ def trial(root,case,rep,size,arm):
         return dict(re.findall(r'(\w+)=([\d.]+)',line))
     def metrics(prefix):
         return [fields(s) for s in rec['metrics'] if s.startswith(prefix+' ')]
+    # The native compute timer uses stderr while VPR buffers stdout. The two
+    # streams can meet inside a line when both are redirected to process.log.
+    raw_log=(p/'process.log').read_text(errors='replace')
+    timer_pattern=r'V3_COMPUTE_NS ([0-9]+)\r?\n'
+    timers=re.findall(timer_pattern,raw_log)
+    if len(timers)!=1:
+        raise ValueError(f'expected exactly one native construction timer in {p}')
+    rec['metrics']=re.sub(timer_pattern,'',raw_log).splitlines()
     slices=metrics('LA_BATCH_SLICE')
     assert [(int(r['first']),int(r['count'])) for r in slices]==[(i,min(size,40-i)) for i in range(0,40,size)]
     devices=metrics('LA_FRONTIER')
     assert len(devices)==len(slices)
     mem=[int(l.split(',')[1]) for l in log.read_text().splitlines() if l.count(',')==2]
-    total=int(next(l.split()[1] for l in rec['metrics'] if l.startswith('V3_COMPUTE_NS ')))/1e9
+    total=int(timers[0])/1e9
     live,=metrics('LA_LIVE')
     row=dict(case=case,rep=rep,size=size,arm=arm,sample_sha256=sample_hash,construction_s=total,process_s=rec['process_ns']/1e9,
              peak_host_rss_kib=rss,board_baseline_mib=mem[0],board_peak_mib=max(mem),
