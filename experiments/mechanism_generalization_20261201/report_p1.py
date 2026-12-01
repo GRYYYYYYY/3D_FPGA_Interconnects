@@ -101,6 +101,30 @@ def render(attempt):
                                   peak_host_rss_kib=row['peak_host_rss_kib'], h2d_bytes=row['h2d_bytes']))
     write_table(result/'graph_phase_resources.csv',resources)
     lines.extend(['', 'graph_phase_resources.csv 把每份真实图的结构与同一臂的构建阶段、设备分配请求、采样占用、传输字节和 RSS 逐行对应。各阶段按墙钟相加闭合，准备列包含分配和传输，余项保留未单独计时的原生操作。每次均为 40 个源，当前对照不能识别独立的源数量效应。', ''])
+    paired_phases = []
+    rows_by_key = {(r['case'],r['rep'],r['arm']): r for r in phases}
+    metrics = ('construction_s','index_s','source_map_s','count_s','h2d_s','search_s','process_s')
+    for block in paired:
+        case, rep = block['case'], block['rep']
+        b1, b2 = (rows_by_key[case,rep,arm] for arm in ('B1','B2'))
+        delta = {key: float(b1[key])-float(b2[key]) for key in metrics}
+        delta['mapping_s'] = delta['index_s'] + delta['source_map_s']
+        delta['remaining_construction_s'] = delta['construction_s'] - sum(
+            delta[key] for key in ('mapping_s','count_s','h2d_s','search_s'))
+        paired_phases.append(dict(case=case, rep=rep, **delta))
+    write_table(result/'compact_minus_geometry.csv',paired_phases)
+    lines.extend(['', '## 阶段差值在独立重复间的变化', '',
+                  '下列范围为同一输入五对 Compact 减 Geometric 的最小、最大毫秒数。完整差值和其余阶段的合计在 compact_minus_geometry.csv。Resident search 包含整个驻留搜索，现有时钟无法分离单次几何求值。', '',
+                  '| 输入 | 映射 | 目标计数 | H2D | Resident search | 其他构建阶段合计 |',
+                  '|---|---:|---:|---:|---:|---:|'])
+    for case in CASES:
+        records = [r for r in paired_phases if r['case']==case]
+        ranges = []
+        for key in ('mapping_s','count_s','h2d_s','search_s','remaining_construction_s'):
+            times = [1000*r[key] for r in records]
+            ranges.append(f'{min(times):+.1f} 至 {max(times):+.1f}')
+        lines.append('| '+case+' | '+' | '.join(ranges)+' |')
+    lines.append('')
     terminal=read(HERE/'audit'/f'{attempt}-terminal.json')
     timeline=terminal['timeline']
     runtime=float(terminal['running_time_ms'])/3600000
