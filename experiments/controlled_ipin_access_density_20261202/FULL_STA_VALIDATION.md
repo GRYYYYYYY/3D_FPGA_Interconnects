@@ -4,10 +4,10 @@ Native Stock, dense CPU reference, audited Compact and audited Geometric each co
 
 | Level | Stock CPD (ns) | Stock wirelength | Formal maps matching Stock | Formal routes matching Stock | Independent FULL/STA |
 |---|---:|---:|---:|---:|---:|
-| I0 | 8.26545 | 9088 | 25/25 | 25/25 | 25/25 |
-| I1 | 8.36374 | 8845 | 25/25 | 25/25 | 25/25 |
-| I2 | 8.45545 | 8767 | 25/25 | 25/25 | 25/25 |
-| I3 | 8.5922 | 8741 | 25/25 | 25/25 | 25/25 |
+| I0 | 8.26545 | 9088 | 50/50 | 50/50 | 50/50 |
+| I1 | 8.36374 | 8845 | 50/50 | 50/50 | 50/50 |
+| I2 | 8.45545 | 8767 | 50/50 | 50/50 | 50/50 |
+| I3 | 8.5922 | 8741 | 50/50 | 50/50 | 50/50 |
 
 Each formal run reached zero final routing overuse. These comparisons establish Stock output-map and route agreement on these four inputs. Stock intermediate sample arrays were not captured. Original routes, output maps, logs, invocations, receipts and reference capture are archived by content digest.
 
