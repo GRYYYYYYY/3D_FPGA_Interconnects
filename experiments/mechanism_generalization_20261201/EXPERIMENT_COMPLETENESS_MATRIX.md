@@ -6,8 +6,8 @@
 | P1 GPU 核心 B0/B1/B2 | 五输入资格/次序、二进制准入和阶段提取已登记。已有三次记录独立归档 | 已完成 25/25 个新配对块；100 个正式进程和 15 个生产库进程均有独立 FULL/STA |
 | P1 B3 | 旧 BNN dense_mapped 的有序样本与 map 已资格，新增计时源码保留原 dense 内核 | 五输入均通过新 H100 的 B3 完整资格并各有五次独立冷时间 |
 | P1 同规则 CPU 对照 | 原三电路可复用历史三次；新 D3/D12 在同一 Xeon Gold 6530 上执行 Compact 和 Geometric | results/cpu_pairs.csv 与 cpu_raw_records.zip 记录独立回读后的完整配对 |
-| P2 泛化 | 五份原生 RRG 的来源、结构、IPIN、样本和目标数已审计。两个密度变体共用一个卷积电路 | 独立 diffeq 电路在近等规模的 L4/L16 与 L1 两层图上完成 20 条 CPU 冷进程；GPU 消融待新分配 |
-| P3 规模和并发 | 历史 BNN 4/16/40 各一次，GEMM 和 BNN 满并发显存；峰值、分配与 H2D 分列 | 尚缺独立重复、Compact 跨并发以及必要的 1/2/8 实测 |
-| P4 正确性 | 四种正确性分列；现有资格、定向样例及新 CPU 对照可追溯 | 依赖新增 GPU/架构/批处理配置，矩阵仍开放 |
+| P2 泛化 | diffeq 两图各有 CPU 和 GPU 五个 Compact/Geometric 配对；GPU 20 个冷进程均逐次核对样本、map、FULL/STA | 已完成 |
+| P3 规模和并发 | BNN、GEMM 各 60 次，四档 batch 为 4/8/16/40；共 570 批，全部核对源切片、H2D 和分配。GEMM 主表仅含恢复作业完整 cohort | 最终约定矩阵已完成 |
+| P4 正确性 | 三层查询错误已定位；两层 CPU/GPU、批次有序输出及 Stock FULL/STA 均有归档 | 已完成约定覆盖，三层性能未获资格 |
 
-P1 已归档，资源就绪至结束 2.536 小时。P2 输入选择见 P2_PROTOCOL.md。P3 的批量重复与 P4 专项覆盖分别跟踪。FPGA 与论文均不属于本轮操作范围。
+2026-12-02 已从冻结提交再次解包核对正式路线、计时回执和逐批字节。P1、P2/P3 首次及恢复作业均有终态；财务账单未核实。[复查摘要及 SHA256](audit/DEC02_ARCHIVE_RECHECK.json) · [最终覆盖矩阵](UPDATED_EXPERIMENT_COMPLETENESS_MATRIX.md)
