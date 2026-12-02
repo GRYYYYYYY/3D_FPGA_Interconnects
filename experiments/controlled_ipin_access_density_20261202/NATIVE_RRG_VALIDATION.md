@@ -1,0 +1,7 @@
+# Native qualification
+
+All four pack/place processes and all four Stock route processes succeeded with native file identity checks active. The subsequent independent baseline executables reloaded the written routes, completed the full consistency check and reproduced STA and route wirelength. The generated graph files also passed the native loader for the reference, Compact and Geometric processes. No RR graph error was logged in these qualification routes or readbacks. The normal version-suffix and I/O sample-exhaustion warnings remain in the logs.
+
+All node IDs are contiguous in the serialized RR graph. Every IPIN has a point coordinate, an enumerated side and layer range [0,0]. There are zero CHANZ nodes. This qualifies horizontal access only. Native RRG validation was active throughout. See graph_audit.py and architecture_bindings.json for the full node/edge, placement and source comparisons. For I1–I3 all 16,148 horizontal channel capacitances differ from I0, while all node resistances and the switch, segment, channel, grid and block-type sections match.
+
+The independently captured CPU reference enumerates eight jobs and 324 output cells per source. Per-source distinct targets are 224, 225, 120, 121, 224, 225, 120 and 121 at each level. The qualified Compact and Geometric CPU processes each exhaustively compared the native mapping at every source/node and reproduced the full reference output and final wire map.
