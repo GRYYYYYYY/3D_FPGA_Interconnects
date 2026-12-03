@@ -1,0 +1,26 @@
+\pdftrailerid{}
+\documentclass[sigconf,anonymous,nonacm]{acmart}
+\settopmatter{printacmref=false,printfolios=true}
+\renewcommand\footnotetextcopyrightpermission[1]{}
+\begin{document}
+\title{Source-Indexed Geometric Mapping for FPGA Routing-Lookahead Construction}
+\author{Anonymous Authors}
+\begin{abstract}
+A native FPGA lookahead builder assigns observed input pins to cells relative to each sampled wire. A batched backend can preserve these assignments by retaining a table for every source. We derive the cell from shared pin geometry and a per-source descriptor instead, preserving side adjustment, direction, target layer and the original output reduction. This representation removes a source-by-pin table while retaining exact target counting. Against a pin-only table on the same H100 frontier, mean construction ratios range from $1.078$ to $1.174\times$ across five inputs. Additional CPU and GPU comparisons show a consistent saving in mapping preparation but mixed complete construction results. We trace bit differences from native heap search through sample and group reduction and report their effect on final routes. The representation and the search policy consequently have independently testable correctness boundaries.
+\end{abstract}
+\maketitle
+\section{Introduction}
+Architecture-adaptive lookaheads guide FPGA routing toward promising resources~\cite{adaptive_astar,vtr8}. As wire segments acquire direction, side-dependent access and inter-layer connections, a single physical pin has several legitimate table indices: which one applies depends on the wire that started the sample. Architecture exploration exposes these variations in legal wire geometries and routing topologies~\cite{diversity,third_dimension}. A backend consuming many samples needs a precise interface for the observation that each visited pin contributes.
+
+One interface passes a cell index for every source and RR vertex. Restricting the second dimension to input pins makes it smaller, yet each new source still needs its own pin table. Native VPR already computes displacements at a callback~\cite{lockedvtr}. We isolate the geometry needed to reproduce that calculation in a batched backend and test how much host work remains once the explicit pin table disappears. The same source-indexed operation serves exact target enumeration and observation during search. Private labels, native sample order and output aggregation remain part of the surrounding builder.
+
+Changes to router priority ordering~\cite{multiqueue} and parallel graph traversal~\cite{gpu_sssp,gunrock} affect expansion schedules. In contrast, the comparison here holds the expansion rule fixed. This lets us test the representation against an explicit pin-only baseline, then examine where a fixed-rule backend and native heap search can still produce different congestion bits. The complete routing process provides an independent check on the practical significance of both timing and numerical differences.
+\input{method}
+\input{findings}
+\input{outcomes}
+\section{Conclusion}
+A shared pin record and a short source descriptor suffice to reconstruct the cell observed at bucket closure. Removing the per-source pin table consistently saves host preparation in the evaluated configurations. Exact counting still visits the source--pin pairs. The time left for counting, search, native aggregation and routing determines how much of the preparation saving reaches the user.
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{references}
+\end{document}

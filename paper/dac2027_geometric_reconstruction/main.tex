@@ -1,0 +1,27 @@
+\pdftrailerid{}
+\documentclass[conference]{IEEEtran}
+\usepackage{amsmath,amssymb,booktabs,graphicx,url}
+\title{Source-Indexed Geometric Mapping for FPGA Routing-Lookahead Construction}
+\author{\IEEEauthorblockN{Anonymous Authors}}
+\begin{document}
+\maketitle
+\begin{abstract}
+A routing lookahead estimates the cost of reaching a target from a wire. When building layer-aware lookaheads in batches, an explicit mapping can cost one cell index per sampled source and input pin before search begins. We represent each pin once and evaluate its destination cell relative to a short source descriptor. A fixed FP32 search and native finalization let us isolate this change from traversal. Across five H100 inputs, Geometric beats an explicit pin-only representation in 25 of 25 paired cold builds, with mean within-input construction ratios of $1.078$--$1.174\times$. Preparing the host mapping accounts for most of the saving. Exact counting costs more. Ratios for the complete routing process range from $0.994$ to $1.016\times$. Additional native architectures, batch sizes and warm sessions show where the preparation advantage survives and where it is absorbed by the rest of the flow.
+\end{abstract}
+\section{Introduction}
+A timing-driven FPGA router can expand many candidate wires for each connection. A precomputed estimate of the remaining delay and congestion helps direct those expansions~\cite{adaptive_astar,vtr8}. Architecture exploration changes the fabric whose costs the table describes~\cite{diversity,third_dimension}. Constructing a new table can matter even when subsequent routing reuses it for many connections. We study that construction boundary and follow its effect through completion of a routed design.
+
+The displacement from a sampled wire to an input pin depends on the wire's extent and direction, the side of the pin and the destination layer. Assigning a permanent displacement to the pin would lose information. A straightforward batched implementation materializes every answer in advance. Eliminating non-pin vertices from this table is a substantial optimization in its own right. The resulting table still scales with the product of the source and pin counts.
+
+We expose the source-dependent coordinate calculation as a shared CPU/GPU operation. Its operands separate naturally into one record per pin and one descriptor per source. A pin can then produce different indices for different wires without storing any of those indices between phases. This substitutes evaluation for memory during counting and search. Whether the substitution pays for a complete build is an empirical question.
+
+Architecture-adaptive heuristics~\cite{adaptive_astar} and relaxed router priority queues~\cite{multiqueue} address which resources the router explores. GPU shortest-path and frontier frameworks address the cost of traversing a graph~\cite{gpu_sssp,gunrock}. Native VPR already derives target coordinates in its lookahead callback~\cite{lockedvtr}. Our contribution is to carry the sufficient geometry across the host/backend boundary and to measure its incremental value against a compact explicit table under the same traversal. We report host preparation, complete construction and complete process time separately.
+\input{method}
+\input{findings}
+\input{outcomes}
+\section{Conclusion}
+A shared pin record and a short source descriptor suffice to reconstruct the cell observed at bucket closure. Removing the per-source pin table consistently saves host preparation in the evaluated configurations. Exact counting still visits the source--pin pairs. The time left for counting, search, native aggregation and routing determines how much of the preparation saving reaches the user.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+\end{document}

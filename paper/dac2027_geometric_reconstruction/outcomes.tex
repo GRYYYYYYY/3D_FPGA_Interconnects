@@ -1,0 +1,17 @@
+\subsection{End-to-end behavior and correctness limits}
+\begin{table}[t]\centering\small
+\caption{End-to-End Process Time and independent route readback, core ablation. Seconds are five-process means per arm. Ratios are mean within-block ratios with sample SD. CPD is the readback critical path delay in ns for both arms.}\label{tab:process}
+\begin{tabular}{@{}lrrcr@{}}\toprule
+Input & Compact & Geom. & Ratio & CPD\\\midrule
+GEMM &173.757&171.000&$1.016\pm.024$&13.2667\\
+BNN &67.949&67.331&$1.009\pm.013$&11.0943\\
+LSTM &73.207&73.687&$.994\pm.021$&11.7483\\
+D3 &7.416&7.345&$1.010\pm.012$&13.7337\\
+D12 &8.102&8.033&$1.009\pm.012$&13.5479\\\bottomrule
+\end{tabular}
+\end{table}
+Even the largest construction saving occurs within a much longer routing process (Table~\ref{tab:process}). The readback reloads the produced route, runs the full legality check and recomputes static timing. For the two arms the corresponding wire lengths are 4,091,936--4,092,614, 1,537,866, 1,712,223, 70,716 and 71,034. The five critical path delays equal their respective Stock medians at reported precision. Equality of routed outcomes is a downstream test.
+
+Fixed-rule sample arrays, including missing cells, and final maps agree across qualified representations. Stock maps agree on the L1 diffeq input and differ on Hecate. In COFFE configurations C and D, the native and fixed-rule routes match byte for byte. Yet 19 and 30 of 2,304 map entries, respectively, differ in finite congestion with identical delay bits. The earliest directly comparable discrepancies occur before cell reduction at the same source and pin. In one predecessor witness per graph, a different ordering of six FP32 additions changes congestion by two units in the last place. Replaying the ordered reductions recovers all 49 entries, including 38 produced by native filling. These witnesses explain the observed rounding effect on two paths. They do not establish Stock map equality elsewhere.
+
+The qualified inputs cover planar and two-layer fabrics. A three-layer qualification queried layer 0 and obtained a CHANZ resource spanning layers 1--2. The native RR index check rejected this graph. Likewise, the service results concern research replays: 180 requests used timed research-process dispatch, 180 used historical order with assumed readiness, and 360 formed synthetic bursts. Independent user arrivals and long idle periods remain unmeasured. These observations support neither a three-layer performance claim nor an economic case for reserving a dedicated GPU.

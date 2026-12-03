@@ -1,0 +1,58 @@
+\section{What the builder must produce}
+Let $G=(V,E)$ be the directed routing-resource (RR) graph, with $N=|V|$ and ordered outgoing edges. Vertices represent wires, pins and local routing resources. The native builder enumerates $S$ source wire samples, grouped by source layer, segment and channel type. Its task is to estimate the delay and congestion cost of reaching a destination at a given displacement from a wire of that group. The $I$ input-pin vertices (IPINs) are the observation points for this estimate. A sample is an actual starting RR node with a direction and a physical extent; two members of a group can start at different positions.
+
+For sample $a$, let $\phi_a(v)$ be either an invalid value or the index of a target cell. A valid cell identifies a target layer and a pair of planar displacements. Several pins may reach the same cell. The search produces an ordered array $R_a$ of cost pairs, with an explicit missing value for unobserved cells. The native outer loop consumes the arrays in group and sample order, chooses representatives, fills missing wire-map entries and computes SOURCE/OPIN costs and derived minima. The eventual router sees the same type of native table in all three arms.
+
+\begin{table}[t]\centering
+\caption{Mapping data for $S$ sampled wires. The CSR graph, exact-count scratch, private search labels and output arrays are common costs and are excluded from the last column.}\label{tab:repr}
+\begin{tabular}{@{}lll@{}}\toprule
+Mapping & Lookup at node $v$ & Mapping storage\\\midrule
+Dense & cell table $[a,v]$ & $O(SN)$\\
+Compact & pin ordinal $i$, table $[a,i]$ & $O(N+SI)$\\
+Geometric & pin ordinal $i$, evaluate $\phi(s_a,p_i)$ & $O(N+I+S)$\\\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Source-indexed geometric mapping}
+\subsection{Shared index and source descriptors}
+\input{workflow}
+Figure~\ref{fig:pipe} shows where the representation enters the builder. Dense writes one integer per source and RR node, including invalid entries for non-pins. Compact scans the graph in native node order to build a shared node-to-pin index. It then calls the native coordinate function for each source and pin, materializing $SI$ integers. This is a useful baseline: it removes all non-pin columns before testing whether the remaining columns need to be materialized at all.
+
+Geometric retains the shared ordinal index. Each pin $p_i$ has raw $(x,y)$, target layer $\ell$, and the native side-adjusted $(x',y')$. Each source $s_a$ has its low and high $x,y$ bounds, lower layer, channel axis and direction. The raw coordinates govern the valid quadrant. The adjusted coordinates identify the incident channel for vertical wires: the native function uses the first valid pin side in native side order, shifts the left or bottom coordinate by one where appropriate, and clips it at zero. Preserving both coordinate systems matters near a boundary. The group still carries the native source layer and segment.
+
+Constructing the representation takes $O(SN)$ work for Dense, $O(N+SI)$ for Compact and $O(N+I+S)$ for Geometric, assuming constant-time RR metadata access. For Geometric, the per-source preparation after the shared scan is $O(1)$. Exact target counting remains a separate $O(SI)$ scan in the evaluated Compact and Geometric implementations. Thus a change in preparation complexity alone gives no bound on the speedup of the full construction.
+
+\subsection{Evaluating one target}
+A non-pin ordinal returns invalid. Choose the source anchor at its high $x,y$ bounds for decreasing direction and its low bounds otherwise. Reject a pin whose raw $x$ or $y$ is below that anchor. For CHANZ, set $(d_x,d_y)=(|x'-x_{\rm lo}|,|y'-y_{\rm lo}|)$. For CHANX, project the pin into along-wire coordinate $e=x$ and cross-wire coordinate $t=y$. Let $[l,h]$ be the wire's $x$ interval and $s$ its low $y$ coordinate. For CHANY exchange the axes. The cross distance $u$ is
+\[
+u=\begin{cases}t-s & t>s+1,\\ s-t+1 & t<s,\\0 & \text{otherwise}.\end{cases}
+\]
+Start the along distance at zero for $l\le e\le h$. Outside the interval, take the distance to the nearer endpoint and subtract one if $u\ne0$. Increment the result by one for $e<l$ with increasing direction, or $e>h$ with decreasing direction, except when the native boundary rule exempts the source: $l=0$ with decreasing direction or $l=L-1$ with increasing direction, where $L$ is the grid length along the wire. Put the along and cross distances back into $x,y$ order. The flattened cell in a grid of width $W$ and height $H$ is
+\[
+                (\ell W+d_x)H+d_y.
+\]
+The target layer selects the slice even when the search has traversed a vertical resource.
+
+\begin{table}[t]\centering
+\caption{One actual COFFE pin, three native source samples. IPIN 8795 is on the top side of tile $(5,2)$ on layer 0 of a $24\times24$ grid. All three sources are increasing CHANX wires.}\label{tab:example}
+\begin{tabular}{@{}rrrrl@{}}\toprule
+RR source & $[l,h]$ & $s$ & $(d_x,d_y)$ & Cell\\\midrule
+54738 & $[1,3]$ & 1 & $(2,0)$ & 48\\
+56460 & $[1,2]$ & 2 & $(3,0)$ & 72\\
+83462 & $[16,19]$ & 17 & --- & Invalid quadrant\\\bottomrule
+\end{tabular}
+\end{table}
+Table~\ref{tab:example} illustrates why a pin cannot carry a single cell identifier. Compact stores all three answers for this pin. Geometric sends its geometry once per batch and computes each answer when needed. Both representations can count targets exactly: enumerate the valid indices for one source, mark a bitmap and count first marks. Distinct cells set the stopping target. A mapped cell can be unreachable, so exhausting pending work must also terminate a search. On output, a first write to a cell increments the recorded count; subsequent pins at that cell compete by whole-pair order.
+
+\subsection{Execution and numerical contract}
+The backend consumes the native sample order, immutable graph and mapping. Each source owns a label $L[v]=(d,c)$, a pending key per vertex, a set of vertices expanded since the open bucket began, and its own result array. Initially only the source has label $(0,0)$ and a pending key. Other labels are infinite. The following operations specify the comparison contract.
+
+\begin{enumerate}
+\item Select the least pending key $b$. Snapshot the active vertices with that key and clear their pending memberships. Scan their original adjacency rows from committed labels. Skip destinations outside the inter-cluster graph and incompatible general/clock segments. Stop a row at the first otherwise eligible SINK.
+\item Add the destination's indexed linear delay and base congestion cost separately with FP32 round-to-nearest-even. Minimize proposals in lexicographic order on the whole pair. Equal delay admits a smaller congestion. The admitted finite scalar domain is positive normal values and positive zero; an unsupported numerical input fails qualification.
+\item After a wave barrier, commit strict improvements and assign each changed vertex the key given by the unsigned FP32 delay bits shifted right by 20. A changed key migrates pending membership. Reopen a vertex improved in the current bucket, including one already expanded. Physical stale entries cannot contribute without a matching pending key.
+\item Close $b$ only when it has no pending member. For each expanded mapped IPIN seen since $b$ opened, reduce its committed pair into $R_a[\phi_a(v)]$. Clear the expanded set. Continue until the distinct target count has been recorded or no key remains.
+\end{enumerate}
+The CPU and GPU use independent private mutable state. The GPU frontier implements the wave barriers and can use the packed pair ordering on the admitted domain. The representation changes the lookup at counting and closure, while all three arms consume the same cost array and row prefixes. Given identical wave-start labels and mappings, each destination sees the same candidates. Whole-pair minimum and the closing rule therefore yield the same next logical state. This argument is conditional on execution of the specified waves. Rounding can collapse a delay difference after a common extension and change which congestion wins. A global path-optimality claim would require a different argument.
+
+VPR's native heap ranks by delay. At native group reduction, a strictly smaller delay replaces the entire representative; an equal delay retains the earlier entry. The fixed-rule backend passes its arrays through that same final reduction. A native-preserving CPU schedule can retain the original heap policy and ordered reduction when Stock equality is required. Route legality and downstream timing checks answer separate questions from either form of array equivalence.
