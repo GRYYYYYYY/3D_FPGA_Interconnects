@@ -1,5 +1,5 @@
 \pdftrailerid{}
-\documentclass[sigconf,anonymous,nonacm]{acmart}
+\documentclass[sigconf,anonymous,nonacm,balance=false]{acmart}
 \settopmatter{printacmref=false,printfolios=true}
 \renewcommand\footnotetextcopyrightpermission[1]{}
 \begin{document}
@@ -10,11 +10,11 @@ A native FPGA lookahead builder assigns observed input pins to cells relative to
 \end{abstract}
 \maketitle
 \section{Introduction}
-Architecture-adaptive lookaheads guide FPGA routing toward promising resources~\cite{adaptive_astar,vtr8}. As wire segments acquire direction, side-dependent access and inter-layer connections, a single physical pin has several legitimate table indices: which one applies depends on the wire that started the sample. Architecture exploration exposes these variations in legal wire geometries and routing topologies~\cite{diversity,third_dimension}. A backend consuming many samples needs a precise interface for the observation that each visited pin contributes.
+An FPGA router uses a lookahead to guide its search~\cite{adaptive_astar,vtr8}. On a fabric with directional wires, pin sides and several layers, a single physical pin has several legitimate table indices: which one applies depends on the wire that started the sample. Architecture exploration exposes these variations in legal wire geometries and routing topologies~\cite{diversity,third_dimension}. A backend consuming many samples needs a precise interface for the observation that each visited pin contributes.
 
 One interface passes a cell index for every source and RR vertex. Restricting the second dimension to input pins makes it smaller, yet each new source still needs its own pin table. Native VPR already computes displacements at a callback~\cite{lockedvtr}. We isolate the geometry needed to reproduce that calculation in a batched backend and test how much host work remains once the explicit pin table disappears. The same source-indexed operation serves exact target enumeration and observation during search. Private labels, native sample order and output aggregation remain part of the surrounding builder.
 
-Changes to router priority ordering~\cite{multiqueue} and parallel graph traversal~\cite{gpu_sssp,gunrock} affect expansion schedules. In contrast, the comparison here holds the expansion rule fixed. This lets us test the representation against an explicit pin-only baseline, then examine where a fixed-rule backend and native heap search can still produce different congestion bits. The complete routing process provides an independent check on the practical significance of both timing and numerical differences.
+Changes to router priority ordering~\cite{multiqueue} and parallel graph traversal~\cite{gpu_sssp,gunrock} affect expansion schedules. Our comparison holds the expansion rule fixed. This lets us test the representation against an explicit pin-only baseline, then examine where a fixed-rule backend and native heap search can still produce different congestion bits. The complete routing process provides an independent check on the practical significance of both timing and numerical differences.
 \input{method}
 \input{findings}
 \input{outcomes}

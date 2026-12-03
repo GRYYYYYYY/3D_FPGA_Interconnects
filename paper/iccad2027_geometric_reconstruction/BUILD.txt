@@ -1,0 +1,6 @@
+Build main.tex with pdfLaTeX and BibTeX under TeX Live 2026. This anonymous package contains the manuscript, its typesetting inputs and plotting data. Set the following environment for identical PDF metadata.
+
+export TZ=UTC SOURCE_DATE_EPOCH=1796256000 FORCE_SOURCE_DATE=1
+latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex
+
+The three vector plots are included. To redraw them, run python3 figures.py with Matplotlib and the supplied data directory. TeX compilation does not need Python. The two venue editions are independent builds.
